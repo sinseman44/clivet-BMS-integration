@@ -226,8 +226,8 @@ class Operations:
         _cmd_values['power'] = const.PowerState(_regs[0])
         _cmd_values['setting_mode'] = const.SettingMode(_regs[1])
         _cmd_values['solar'] = const.SolarSignal(_regs[3] & 0b01)
-        _cmd_values['evu'] = const.ElectricHeaterStatus((_regs[3] >> 1) & 0b01)
-        _cmd_values['sg'] = const.FourWayValveStatus((_regs[3] >> 2) & 0b01)
+        _cmd_values['evu'] = const.EVUCmd((_regs[3] >> 1) & 0b01)
+        _cmd_values['sg'] = const.SGCmd((_regs[3] >> 2) & 0b01)
         _cmd_values['remoterSignal'] = const.RemoterSignal((_regs[3] >> 3) & 0b01)
         _cmd_values['remoterMode'] = const.RemoterMode((_regs[3] >> 4) & 0b01)
         _cmd_values['desinfect'] = const.DisinfectFunc((_regs[3] >> 5) & 0b01)
@@ -263,6 +263,7 @@ class Operations:
         _cmd_values['max_ts'] = _regs[11]
         _cmd_values['min_ts'] = _regs[12]
         _cmd_values['TX'] = self.__transform_unit(_cmd_values['unit'], _regs[13])
+        _cmd_values['remaining_hot_water'] = _regs[14]
         _cmd_values['vacation'] = const.VacationMode(_regs[15] & 0b01)
         _cmd_values['solar_kit'] = const.SolarKitMode((_regs[15] >> 1) & 0b01)
         _cmd_values['defrost'] = const.DefrostMode((_regs[15] >> 2) & 0b01)
@@ -475,8 +476,8 @@ class Operations:
             reg = 0
 
         _cmd_dict['solar'] = const.SolarSignal(reg & 0b01)
-        _cmd_dict['evu'] = const.ElectricHeaterStatus((reg >> 1) & 0b01)
-        _cmd_dict['sg'] = const.FourWayValveStatus((reg >> 2) & 0b01)
+        _cmd_dict['evu'] = const.EVUCmd((reg >> 1) & 0b01)
+        _cmd_dict['sg'] = const.SGCmd((reg >> 2) & 0b01)
         _cmd_dict['remoterSignal'] = const.RemoterSignal((reg >> 3) & 0b01)
         _cmd_dict['remoterMode'] = const.RemoterMode((reg >> 4) & 0b01)
         _cmd_dict['desinfect'] = const.DisinfectFunc((reg >> 5) & 0b01)

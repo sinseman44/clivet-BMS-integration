@@ -72,6 +72,7 @@ async def async_setup_entry(hass: HomeAssistant,
     entities.append(DiagTPSensor(coordinator, device))
     entities.append(DiagTHSensor(coordinator, device))
     entities.append(DiagTXSensor(coordinator, device))
+    entities.append(RemainingHotWaterSensor(coordinator, device))
     entities.append(DiagCompTimeSensor(coordinator, device))
     entities.append(CompCurrentSensor(coordinator, device))
     entities.append(FanSpeedSensor(coordinator, device))
@@ -444,6 +445,43 @@ class DiagTXSensor(CoordinatorEntity, SensorEntity):
             self._attr_native_value = "{}".format(self.coordinator.data['TX'])
         else:
             _LOGGER.exception('[UPDATE] error updating TX value')
+        self.async_write_ha_state()
+
+class RemainingHotWaterSensor(CoordinatorEntity, SensorEntity):
+    # pylint: disable = too-many-instance-attributes
+    """ Representation of a Sensor """
+    _attr_has_entity_name: bool = True
+    _attr_translation_key:str = "remaining_hot_water"
+
+    def __init__(self,
+                    coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
+                    device: WaterHeater, # pylint: disable=unused-argument
+                    ) -> None:
+        """ Class constructor """
+        super().__init__(coordinator)
+        self._device = device
+        self._attr_entity_registry_enabled_default = True
+        self._attr_device_info = self._device.device_info
+        self._attr_unique_id = f"{DOMAIN}-{self._device.name}-remaining-hot-water-sensor"
+        self._attr_native_value = self._device.remaining_hot_water
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Get Device information."""
+        return self._attr_device_info
+
+    @property
+    def icon(self) -> str | None:
+        return "mdi:water-boiler"
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """ Handle updated data from the coordinator """
+        if 'remaining_hot_water' in self.coordinator.data.keys():
+            _LOGGER.debug("[UPDATE] Remaining hot water:{}".format(self.coordinator.data['remaining_hot_water']))
+            self._attr_native_value = self.coordinator.data['remaining_hot_water']
+        else:
+            _LOGGER.exception('[UPDATE] error updating remaining hot water')
         self.async_write_ha_state()
 
 class DiagCompTimeSensor(CoordinatorEntity, SensorEntity):

@@ -229,6 +229,9 @@ REG_MIN_TEMP_TS = 112
 # Display temperature Tx
 REG_TEMP_DISPLAY = 113
 
+# Remaining hot water
+REG_REMAINING_HOT_WATER = 114
+
 # Auxiliary Status
 REG_AUX_STATUS = 115
 

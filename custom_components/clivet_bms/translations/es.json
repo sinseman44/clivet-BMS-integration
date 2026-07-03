@@ -75,6 +75,9 @@
             "tx_temp": {
                 "name": "Mostrar temperatura"
             },
+            "remaining_hot_water": {
+                "name": "Agua caliente restante"
+            },
             "comp_time": {
                 "name": "Tiempo de funcionamiento del compresor"
             },

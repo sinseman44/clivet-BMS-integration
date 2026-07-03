@@ -114,6 +114,7 @@ class WaterHeater:
         self._temp_tp: float = 0.0
         self._temp_th: float = 0.0
         self._temp_tx: float = 0.0
+        self._remaining_hot_water: int = 0
         self._compressor_time: int = 0
         self._compressor_current: int = 0
         self._wifi_status = const.WifiStatus.NOT_CONNECT
@@ -197,6 +198,7 @@ class WaterHeater:
         self._max_temp_ts = _vals['max_ts']
         self._min_temp_ts = _vals['min_ts']
         self._temp_tx = _vals['TX']
+        self._remaining_hot_water = _vals['remaining_hot_water']
         self._vacation = _vals['vacation']
         self._solar_kit = _vals['solar_kit']
         self._defrost = _vals['defrost']
@@ -544,6 +546,11 @@ class WaterHeater:
     def temp_tx(self) -> float:
         """ return display temperature """
         return self._temp_tx
+
+    @property
+    def remaining_hot_water(self) -> int:
+        """ return remaining hot water segment """
+        return self._remaining_hot_water
 
     @property
     def comp_current(self) -> int:
