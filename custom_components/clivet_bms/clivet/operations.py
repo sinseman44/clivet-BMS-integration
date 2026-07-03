@@ -1,4 +1,4 @@
-""" local API to communicate with Water Heater Modbus RTU/TCP client """
+"""Low-level Modbus operations for the Clivet water heater."""
 
 import re, sys, os
 import logging as log
@@ -17,7 +17,7 @@ from . import const
 _LOGGER = log.getLogger(__name__)
 
 class Operations:
-    ''' Water Heater Modbus operations class '''
+    """Read and write Clivet Modbus registers over RTU or TCP."""
 
     _rtu_port:str = ""
     _rtu_addr:int = const.DEFAULT_ADDR
@@ -34,7 +34,17 @@ class Operations:
     _lock = asyncio.Lock()
 
     def __init__(self, mode:str, timeout:int, debug:bool=False, **kwargs) -> None:
-        ''' Class constructor '''
+        """Initialize the Modbus client for the selected transport.
+
+        Args:
+            mode: Transport mode, either `Modbus RTU` or `Modbus TCP`.
+            timeout: Modbus operation timeout in seconds.
+            debug: Whether pymodbus debug logging should be enabled.
+            **kwargs: Transport-specific client settings.
+
+        Raises:
+            InitialisationError: When the supplied transport mode is unknown.
+        """
         self._mode = mode
         self._timeout = timeout
         self._debug = debug
@@ -73,7 +83,17 @@ class Operations:
             pymodbus_apply_logging_config("DEBUG")
 
     async def __async_read_register(self, reg:int) -> (int, bool):
-        ''' Read one holding register (code 0x03) '''
+        """Read one holding register with Modbus function code 0x03.
+
+        Args:
+            reg: Register address to read.
+
+        Returns:
+            Tuple containing register value and success flag.
+
+        Raises:
+            ModbusConnexionError: When the Modbus client is not connected.
+        """
         async with Operations._lock:
             rr = None
             if not self._client.connected:
@@ -98,7 +118,18 @@ class Operations:
             return rr.registers[0], True
 
     async def __async_read_registers(self, start_reg:int, count:int) -> (list, bool):
-        ''' Read holding registers (code 0x03) '''
+        """Read consecutive holding registers with Modbus function code 0x03.
+
+        Args:
+            start_reg: First register address to read.
+            count: Number of registers to read.
+
+        Returns:
+            Tuple containing register values and success flag.
+
+        Raises:
+            ModbusConnexionError: When the Modbus client is not connected.
+        """
         async with Operations._lock:
             rr = None
             if not self._client.connected:
@@ -123,7 +154,18 @@ class Operations:
             return rr.registers, True
 
     async def __async_write_register(self, reg:int, val:int) -> bool:
-        ''' Write one register (code 0x06) '''
+        """Write one holding register with Modbus function code 0x06.
+
+        Args:
+            reg: Register address to write.
+            val: Raw register value to send.
+
+        Returns:
+            True when the write succeeds, otherwise False.
+
+        Raises:
+            ModbusConnexionError: When the Modbus client is not connected.
+        """
         async with Operations._lock:
             rq = None
             ret = True
@@ -146,21 +188,32 @@ class Operations:
             return ret 
 
     async def async_connect(self) -> None:
-        ''' connect to the modbus serial server '''
+        """Open the configured Modbus client connection."""
         async with Operations._lock:
             await self._client.connect()
 
     def connected(self) -> bool:
-        ''' get modbus client status '''
+        """Return whether the Modbus client is connected.
+
+        Returns:
+            True when the underlying pymodbus client is connected.
+        """
         return self._client.connected
 
     def disconnect(self) -> None:
-        ''' close the underlying socket connection '''
+        """Close the underlying Modbus client connection if it is open."""
         if self._client.connected:
             self._client.close()
 
     async def async_set_debug(self, val:bool) -> bool:
-        ''' Set/Reset Debug Mode '''
+        """Enable or disable pymodbus debug logging.
+
+        Args:
+            val: True for DEBUG logging, False for INFO logging.
+
+        Returns:
+            Always True after applying the logging configuration.
+        """
         if val:
             pymodbus_apply_logging_config("DEBUG")
         else:
@@ -171,7 +224,15 @@ class Operations:
                             unit:const.UnitMode,
                             val:int,
                         ) -> float:
-        ''' transform temperature from unit '''
+        """Convert a raw temperature register to the selected display unit.
+
+        Args:
+            unit: Unit mode reported by the controller.
+            val: Raw register value.
+
+        Returns:
+            Converted temperature value.
+        """
         if unit == const.UnitMode.CELCIUS:
             # if unit is Celcius, send value = actual value * 2 + 30
             return ((val - 30) / 2)
@@ -180,7 +241,14 @@ class Operations:
 
     def __get_err_code(self,
                         val:int) -> str:
-        ''' transform int value to Error code '''
+        """Convert a numeric error/protect register value to a code string.
+
+        Args:
+            val: Raw error/protect register value.
+
+        Returns:
+            Decoded error/protect code, or `None` as text when unknown.
+        """
         err_code = {
             **{str(i): f"E{chr(48 + i - 1)}" for i in range(1, 10)},  # 'E0' to 'E8'
             "10": "E9", "11": "EA", "12": "EB", "13": "EC", "14": "ED", "15": "EE", "16": "EF",
@@ -209,9 +277,12 @@ class Operations:
         return err_code.get(str(val), "None")
 
     async def async_get_cmd_values(self) -> (bool, dict):
-        ''' get values from register 0 (Power on/off) to 3 (command functions)
-            and get values from register 100 (Operating mode) to 119 (wire controller firmware)
-        '''
+        """Read the complete command and operation status register groups.
+
+        Returns:
+            Tuple containing success flag and normalized values from command
+            registers 0-3 plus operation status registers 100-119.
+        """
         _num_regs:int = 4
         _regs:list = ()
         _ret:bool = False
@@ -275,7 +346,11 @@ class Operations:
         return _ret, _cmd_values
 
     async def async_get_power_status(self) -> (bool, const.PowerState):
-        ''' Read power status register '''
+        """Read the power status register.
+
+        Returns:
+            Tuple containing success flag and decoded power state.
+        """
         reg, ret = await self.__async_read_register(const.REG_POWER_STATE)
         if not ret:
             _LOGGER.error('Error retreive power status')
@@ -285,14 +360,25 @@ class Operations:
     async def async_set_power_status(self,
                                     opt:const.PowerState,
                                     ) -> bool:
-        ''' Write system status '''
+        """Write the power status register.
+
+        Args:
+            opt: Power state to write.
+
+        Returns:
+            True when the Modbus write succeeds, otherwise False.
+        """
         ret = await self.__async_write_register(reg = const.REG_POWER_STATE, val = int(opt))
         if not ret:
             _LOGGER.error('Error writing power status')
         return ret
 
     async def async_get_setting_mode(self) -> (bool, const.SettingMode):
-        ''' Read setting mode '''
+        """Read the setting mode register.
+
+        Returns:
+            Tuple containing success flag and decoded setting mode.
+        """
         reg, ret = await self.__async_read_register(const.REG_SETTING_MODE)
         if not ret:
             _LOGGER.error('Error retreive setting mode')
@@ -302,7 +388,14 @@ class Operations:
     async def async_set_setting_mode(self,
                                     opt:const.OperatingMode,
                                     ) -> bool:
-        ''' Write setting mode '''
+        """Write the setting mode register.
+
+        Args:
+            opt: Operating mode to write.
+
+        Returns:
+            True when the Modbus write succeeds, otherwise False.
+        """
         ret = await self.__async_write_register(reg = const.REG_SETTING_MODE, val = int(opt))
         if not ret:
             _LOGGER.error('Error writing setting mode')
@@ -311,7 +404,14 @@ class Operations:
     async def async_get_target_temp(self,
                                     unit:const.UnitMode,
                                     ) -> (bool, float):
-        """ get target Ts temperature """
+        """Read the target Ts temperature.
+
+        Args:
+            unit: Unit mode used to convert the raw register.
+
+        Returns:
+            Tuple containing success flag and target temperature.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_SETTING_TEMP_TS)
         if not ret:
             _LOGGER.error('Error retreive temperature Ts')
@@ -328,7 +428,15 @@ class Operations:
                                     unit:const.UnitMode,
                                     val:float = 0.0,
                                     ) -> bool:
-        ''' Set target Ts temperature '''
+        """Write the target Ts temperature.
+
+        Args:
+            unit: Unit mode used to validate and encode the setpoint.
+            val: Target temperature in the active unit.
+
+        Returns:
+            True when the Modbus write succeeds, otherwise False.
+        """
 
         if unit == const.UnitMode.CELCIUS:
             if val < const.MIN_C_TEMP or val > const.MAX_C_TEMP:
@@ -353,7 +461,14 @@ class Operations:
     async def async_set_unit(self,
                             unit:const.UnitMode,
                             ) -> bool:
-        ''' set unit (Fahrenheit or Celcius) '''
+        """Set the temperature unit bit in the command functions register.
+
+        Args:
+            unit: Unit mode to write.
+
+        Returns:
+            True when the command functions register is written successfully.
+        """
         # retreive command functions register
         _ret:bool = False
         _cmd_dict:dict = {}
@@ -372,7 +487,14 @@ class Operations:
     async def async_set_disinfect(self,
                                     state:const.DisinfectFunc,
                                     ) -> bool:
-        ''' set/reset disinfection '''
+        """Set the disinfect bit in the command functions register.
+
+        Args:
+            state: Disinfect command state to write.
+
+        Returns:
+            True when the command functions register is written successfully.
+        """
         # retreive command functions register
         _ret:bool = False
         _cmd_dict:dict = {}
@@ -391,7 +513,14 @@ class Operations:
     async def async_set_smart_grid(self,
                                     state:const.SGCmd,
                                     ) -> bool:
-        ''' set/reset smart grid '''
+        """Set the Smart Grid bit in the command functions register.
+
+        Args:
+            state: Smart Grid command state to write.
+
+        Returns:
+            True when the command functions register is written successfully.
+        """
         # retreive command functions register
         _ret:bool = False
         _cmd_dict:dict = {}
@@ -410,7 +539,14 @@ class Operations:
     async def async_set_solar_signal_evu(self,
                                         state:const.EVUCmd,
                                         ) -> bool:
-        ''' set/reset solar signal EVU '''
+        """Set the EVU bit in the command functions register.
+
+        Args:
+            state: EVU command state to write.
+
+        Returns:
+            True when the command functions register is written successfully.
+        """
         # retreive command functions register
         _ret:bool = False
         _cmd_dict:dict = {}
@@ -429,7 +565,14 @@ class Operations:
     async def async_set_remoter(self,
                                 state:const.RemoterMode,
                                 ) -> bool:
-        ''' set/reset solar signal EVU '''
+        """Set the remote controller bit in the command functions register.
+
+        Args:
+            state: Remote controller mode to write.
+
+        Returns:
+            True when the command functions register is written successfully.
+        """
         # retreive command functions register
         _ret:bool = False
         _cmd_dict:dict = {}
@@ -448,7 +591,14 @@ class Operations:
     async def __async_set_command_func(self,
                                         cmd_funcs:dict
                                         ) -> bool:
-        ''' Set command functions '''
+        """Encode and write the command functions bitfield.
+
+        Args:
+            cmd_funcs: Decoded command function values keyed by function name.
+
+        Returns:
+            True when the Modbus write succeeds, otherwise False.
+        """
         _ret:bool = False
         _reg:int = 0
         
@@ -468,7 +618,11 @@ class Operations:
         return _ret
 
     async def async_get_command_func(self) -> (bool, dict):
-        ''' Get command functions '''
+        """Read and decode the command functions bitfield.
+
+        Returns:
+            Tuple containing success flag and decoded command function values.
+        """
         _cmd_dict:dict = {}
         reg, ret = await self.__async_read_register(reg = const.REG_CMD_FUNCS)
         if not ret:
@@ -486,7 +640,11 @@ class Operations:
         return ret, _cmd_dict
 
     async def async_get_hour(self) -> (bool, int):
-        ''' Get hour '''
+        """Read the controller hour register.
+
+        Returns:
+            Tuple containing success flag and hour value.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_HOUR)
         if not ret:
             _LOGGER.error('Error get hour')
@@ -496,7 +654,11 @@ class Operations:
         return ret, reg
 
     async def async_get_minute(self) -> (bool, int):
-        ''' Get minute '''
+        """Read the controller minute register.
+
+        Returns:
+            Tuple containing success flag and minute value.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_MINUTE)
         if not ret:
             _LOGGER.error('Error get minute')
@@ -506,7 +668,11 @@ class Operations:
         return ret, reg
 
     async def async_get_operating_mode(self) -> (bool, const.OperatingMode):
-        ''' Get operating mode '''
+        """Read the operating mode register.
+
+        Returns:
+            Tuple containing success flag and decoded operating mode.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_OPERATING_MODE)
         if not ret:
             _LOGGER.error('Error get operating mode')
@@ -518,7 +684,15 @@ class Operations:
     async def async_get_temps(self, 
                                 unit:const.UnitMode
                                 ) -> (bool, dict):
-        ''' get temperatures T5U, T5L, T3, T4, TP and TH '''
+        """Read the main temperature register block.
+
+        Args:
+            unit: Unit mode used to convert temperature registers.
+
+        Returns:
+            Tuple containing success flag and temperatures T5U, T5L, T3, T4,
+            TP, and TH.
+        """
         temps:dict = {'T5U':0.0, 'T5L':0.0, 'T3':0.0, 'T4':0.0, 'TP':0.0, 'TH':0.0}
         _num_regs:int = 6
         regs, ret = await self.__async_read_registers(start_reg = const.REG_TEMP_T5U, count = _num_regs)
@@ -537,7 +711,14 @@ class Operations:
     async def async_get_t5u_temp(self,
                                 unit:const.UnitMode,
                                 ) -> (bool, float):
-        ''' get T5U temperature '''
+        """Read upper tank water temperature T5U.
+
+        Args:
+            unit: Unit mode used to convert the raw register.
+
+        Returns:
+            Tuple containing success flag and T5U temperature.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_TEMP_T5U)
         if not ret:
             _LOGGER.error('Error get T5U temperature')
@@ -554,7 +735,14 @@ class Operations:
     async def async_get_t5l_temp(self,
                                 unit:const.UnitMode,
                                 ) -> (bool, float):
-        ''' get T5L temperature '''
+        """Read lower tank water temperature T5L.
+
+        Args:
+            unit: Unit mode used to convert the raw register.
+
+        Returns:
+            Tuple containing success flag and T5L temperature.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_TEMP_T5L)
         if not ret:
             _LOGGER.error('Error get T5L temperature')
@@ -572,7 +760,16 @@ class Operations:
                                     unit:const.UnitMode,
                                     choice:str,
                                     ) -> (bool, float):
-        ''' get current temperature '''
+        """Read and compute the current water temperature.
+
+        Args:
+            unit: Unit mode used to convert the computed value.
+            choice: Strategy used with T5U/T5L values: maximum, minimum, or
+                average.
+
+        Returns:
+            Tuple containing success flag and computed current temperature.
+        """
         _temp:float = 0.0
         _ret:bool = False
         _num_regs:int = 2
@@ -600,7 +797,14 @@ class Operations:
     async def async_get_t3_temp(self,
                                 unit:const.UnitMode,
                                 ) -> (bool, float):
-        ''' get T3 temperature '''
+        """Read condenser temperature T3.
+
+        Args:
+            unit: Unit mode used to convert the raw register.
+
+        Returns:
+            Tuple containing success flag and T3 temperature.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_TEMP_T3)
         if not ret:
             _LOGGER.error('Error get T3 temperature')
@@ -616,7 +820,14 @@ class Operations:
     async def async_get_t4_temp(self,
                                 unit:const.UnitMode,
                                 ) -> (bool, float):
-        ''' get T4 temperature '''
+        """Read outdoor ambient temperature T4.
+
+        Args:
+            unit: Unit mode used to convert the raw register.
+
+        Returns:
+            Tuple containing success flag and T4 temperature.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_TEMP_T4)
         if not ret:
             _LOGGER.error('Error get T4 temperature')
@@ -632,7 +843,15 @@ class Operations:
     async def async_get_tp_exhaust_gas_temp(self,
                                             unit:const.UnitMode,
                                             ) -> (bool, float):
-        ''' get Tp exhaust gas temperature '''
+        """Read compressor exhaust gas temperature TP.
+
+        Args:
+            unit: Unit mode argument kept for API consistency; TP is returned as
+                the raw register value according to the product documentation.
+
+        Returns:
+            Tuple containing success flag and TP temperature.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_TEMP_EXHAUST_GAS)
         if not ret:
             _LOGGER.error('Error get Tp exhaust gas temperature')
@@ -644,7 +863,14 @@ class Operations:
     async def async_get_th_temp(self,
                                 unit:const.UnitMode,
                                 ) -> (bool, float):
-        ''' get Th temperature '''
+        """Read suction temperature TH.
+
+        Args:
+            unit: Unit mode used to convert the raw register.
+
+        Returns:
+            Tuple containing success flag and TH temperature.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_TEMP_TH)
         if not ret:
             _LOGGER.error('Error get Th temperature')
@@ -658,7 +884,11 @@ class Operations:
         return ret, reg
 
     async def async_get_pmv_opening_value(self) -> (bool, int):
-        ''' Get PMV opening value (in Step)'''
+        """Read the PMV opening value.
+
+        Returns:
+            Tuple containing success flag and PMV opening value in steps.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_PMV_OPENING_VALUE)
         if not ret:
             _LOGGER.error('Error get PMV opening value')
@@ -668,7 +898,11 @@ class Operations:
 
 
     async def async_get_compressor_current(self) -> (bool, int):
-        ''' Get compressor current (in Ampere)'''
+        """Read the compressor current.
+
+        Returns:
+            Tuple containing success flag and compressor current in amperes.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_COMPRESSOR_CURRENT)
         if not ret:
             _LOGGER.error('Error get compressor current')
@@ -677,7 +911,12 @@ class Operations:
         return ret, reg
 
     async def async_get_load_output(self) -> (bool, dict):
-        ''' Get load output '''
+        """Read and decode the load output bitfield.
+
+        Returns:
+            Tuple containing success flag and decoded compressor, heater, valve,
+            fan, pump, and alarm statuses.
+        """
         _load_dict:dict = {}
         reg, ret = await self.__async_read_register(reg = const.REG_LOAD_OUTPUT)
         if not ret:
@@ -696,14 +935,13 @@ class Operations:
         return ret, _load_dict
 
     async def async_get_error_protect_code(self) -> (bool, str):
-        ''' get error protect code 
-            01 - 19  : E0-E9, EA, EB, EC, ED, EE, EF, EH, EL, EP
-            20 - 38  : P0-P9, PA, PB, PC, PD, PE, PF, PH, PL, PP
-            39 - 57  : H0-H9, HA, HB, HC, HD, HE, HF, HH, HL, HP
-            58 - 76  : C0-C9, CA, CB, CC, CD, CE, CF, CH, CL, CP
-            77 - 95  : L0-L9, LA, LB, LC, LD, LE, LF, LH, LL, LP
-            96 - 114 : B0-B9, BA, BB, BC, BD, BE, BF, BH, BL, BP
-        '''
+        """Read and decode the error/protect code register.
+
+        Returns:
+            Tuple containing success flag and decoded error/protect code. Code
+            ranges are E for 1-19, P for 20-38, H for 39-57, C for 58-76,
+            L for 77-95, and B for 96-114.
+        """
         err_code = {
             **{str(i): f"E{chr(48 + i - 1)}" for i in range(1, 10)},  # 'E0' to 'E8'
             "10": "E9", "11": "EA", "12": "EB", "13": "EC", "14": "ED", "15": "EE", "16": "EF",
@@ -738,7 +976,11 @@ class Operations:
         return ret, err_code.get(str(reg), "None")
 
     async def async_get_min_max_ts_temps(self) -> (bool, float, float):
-        ''' get minimum and maximum Ts temperatures '''
+        """Read minimum and maximum target Ts temperatures.
+
+        Returns:
+            Tuple containing success flag, minimum Ts, and maximum Ts.
+        """
         temp_min:float = 0.0
         temp_max:float = 0.0
         regs, ret = await self.__async_read_registers(start_reg = const.REG_MAX_TEMP_TS, count = 2)
@@ -760,7 +1002,14 @@ class Operations:
     async def async_get_max_ts_temp(self,
                                     unit:const.UnitMode,
                                     ) -> (bool, float):
-        ''' get maximum Ts temperature '''
+        """Read the maximum target Ts temperature.
+
+        Args:
+            unit: Unit mode argument kept for API consistency.
+
+        Returns:
+            Tuple containing success flag and maximum Ts temperature.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_MAX_TEMP_TS)
         if not ret:
             _LOGGER.error('Error get max Ts temperature')
@@ -770,7 +1019,14 @@ class Operations:
     async def async_get_min_ts_temp(self,
                                     unit:const.UnitMode,
                                     ) -> (bool, float):
-        ''' get minimum Ts temperature '''
+        """Read the minimum target Ts temperature.
+
+        Args:
+            unit: Unit mode argument kept for API consistency.
+
+        Returns:
+            Tuple containing success flag and minimum Ts temperature.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_MIN_TEMP_TS)
         if not ret:
             _LOGGER.error('Error get min Ts temperature')
@@ -780,7 +1036,14 @@ class Operations:
     async def async_get_display_temp(self,
                                         unit:const.UnitMode,
                                         ) -> (bool, float):
-        ''' get target display temperature '''
+        """Read the display temperature TX.
+
+        Args:
+            unit: Unit mode used to convert the raw register.
+
+        Returns:
+            Tuple containing success flag and display temperature.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_TEMP_DISPLAY)
         if not ret:
             _LOGGER.error('Error get display temperature')
@@ -794,13 +1057,13 @@ class Operations:
         return ret, reg
 
     async def async_get_misc(self) -> (bool, dict):
-        ''' Get misc registers :
-            - Auxiliary Status (115)
-            - Compressor running time (116)
-            - Model (117)
-            - Main PCB firmware version (118)
-            - Wire controller firmware version (119)
-        '''
+        """Read miscellaneous status registers 115-119.
+
+        Returns:
+            Tuple containing success flag and decoded auxiliary status,
+            compressor running time, model, main PCB firmware version, and wire
+            controller firmware version.
+        """
         _misc_dict:dict = {}
         regs, ret = await self.__async_read_registers(start_reg = const.REG_AUX_STATUS, count = 5)
         if not ret:
@@ -825,7 +1088,12 @@ class Operations:
         return ret, _misc_dict
 
     async def async_get_aux_status(self) -> (bool, dict):
-        ''' Get auxiliary status '''
+        """Read and decode the auxiliary status bitfield.
+
+        Returns:
+            Tuple containing success flag and decoded vacation, solar kit,
+            defrost, and Wi-Fi statuses.
+        """
         _aux_dict:dict = {}
         reg, ret = await self.__async_read_register(reg = const.REG_AUX_STATUS)
         if not ret:
@@ -840,7 +1108,11 @@ class Operations:
         return ret, _aux_dict
 
     async def async_get_compressor_running_time(self) -> (bool, int):
-        ''' Get compressor running time (in second)'''
+        """Read compressor running time.
+
+        Returns:
+            Tuple containing success flag and running time in seconds.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_COMP_RUN_TIME)
         if not ret:
             _LOGGER.error('Error get model')
@@ -849,7 +1121,11 @@ class Operations:
         return ret, reg
 
     async def async_get_model(self) -> (bool, const.Model):
-        ''' Get model '''
+        """Read the water heater model register.
+
+        Returns:
+            Tuple containing success flag and decoded model enum.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_MODEL)
         if not ret:
             _LOGGER.error('Error get model')
@@ -859,7 +1135,11 @@ class Operations:
         return ret, const.Model(reg)
 
     async def async_get_firmware_version(self) -> (bool, int):
-        ''' Get main PCB firmware version '''
+        """Read the main PCB firmware version register.
+
+        Returns:
+            Tuple containing success flag and firmware version.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_VERSION_FIRMWARE)
         if not ret:
             _LOGGER.error('Error get main firmware version')
@@ -873,7 +1153,11 @@ class Operations:
         return ret, reg
 
     async def async_get_wire_controller_firmware_version(self) -> (bool, int):
-        ''' Get wire controller firmware version '''
+        """Read the wire controller firmware version register.
+
+        Returns:
+            Tuple containing success flag and wire controller firmware version.
+        """
         reg, ret = await self.__async_read_register(reg = const.REG_VERSION_WIRE_CONTROLLER)
         if not ret:
             _LOGGER.error('Error get wire controller firmware version')
@@ -887,37 +1171,61 @@ class Operations:
         return ret, reg
 
 class InitialisationError(Exception):
-    ''' user defined exception '''
+    """Error raised when a Modbus operation client cannot be initialized."""
 
     def __init__(self,
                     msg:str = "") -> None:
-        ''' Class Constructor '''
+        """Initialize the exception.
+
+        Args:
+            msg: Human-readable error message.
+        """
         self._msg = msg
 
     def __str__(self):
-        ''' print the message '''
+        """Return the stored exception message.
+
+        Returns:
+            Human-readable error message.
+        """
         return self._msg    
 
 class ModbusConnexionError(Exception):
-    ''' user defined exception '''
+    """Error raised when a Modbus request is made without a connection."""
 
     def __init__(self,
                     msg:str = "") -> None:
-        ''' Class Constructor '''
+        """Initialize the exception.
+
+        Args:
+            msg: Human-readable error message.
+        """
         self._msg = msg
 
     def __str__(self):
-        ''' print the message '''
+        """Return the stored exception message.
+
+        Returns:
+            Human-readable error message.
+        """
         return self._msg
 
 class ReadRegistersError(Exception):
-    ''' user defined exception '''
+    """Error raised when Modbus register reads fail."""
 
     def __init__(self,
                     msg:str = "") -> None:
-        ''' Class Constructor '''
+        """Initialize the exception.
+
+        Args:
+            msg: Human-readable error message.
+        """
         self._msg = msg
 
     def __str__(self):
-        ''' print the message '''
+        """Return the stored exception message.
+
+        Returns:
+            Human-readable error message.
+        """
         return self._msg

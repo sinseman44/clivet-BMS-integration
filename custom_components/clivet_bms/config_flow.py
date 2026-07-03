@@ -1,4 +1,4 @@
-""" Le Config Flow du chauffe-eau """
+"""Config and options flows for the Clivet water heater integration."""
 
 import logging
 import voluptuous as vol
@@ -31,7 +31,14 @@ _LOGGER = logging.getLogger(__name__)
 UPDATE_INTERVAL_VALIDATOR = vol.All(vol.Coerce(int), vol.Range(min=5, max=3600))
 
 def _create_conn_from_config(config: dict) -> Operations:
-    """Create a temporary Modbus client from config flow data/options."""
+    """Create a temporary Modbus client from config flow data or options.
+
+    Args:
+        config: Merged config entry data and options containing transport fields.
+
+    Returns:
+        Operations client configured for Modbus RTU or Modbus TCP.
+    """
     if config["Mode"] == "Modbus RTU":
         return Operations(mode="Modbus RTU",
                           timeout=config["Timeout"],
@@ -53,17 +60,14 @@ def _create_conn_from_config(config: dict) -> Operations:
                       reco_delay_max=config["Reconnect_delay_max"])
 
 class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
-    """ La classe qui implémente le config flow notre DOMAIN. 
-        Elle doit dériver de FlowHandler
-    """
+    """Handle first-time configuration of a Clivet Modbus water heater."""
 
-    # La version de notre configFlow va permettre de migrer les entités
-    # vers une version plus récente en cas de changement
+    # Home Assistant uses this version to run future config entry migrations.
     VERSION = 1
 
     def __init__(self) -> None:
         """Initialize config flow instance state."""
-        # le dictionnaire qui va recevoir tous les user_input. On le vide au démarrage
+        # Collected inputs are kept between flow steps until the entry is created.
         self._user_inputs: dict = {}
         self._conn: Operations | None = None
 
@@ -74,13 +78,24 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
         self._conn = None
 
     def _create_conn(self) -> Operations:
-        """Create a fresh temporary Modbus client from collected inputs."""
+        """Create a fresh temporary Modbus client from collected inputs.
+
+        Returns:
+            Operations client using the values already collected by the flow.
+        """
         return _create_conn_from_config(self._user_inputs)
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        """Return the options flow for this integration."""
+        """Return the options flow for this integration.
+
+        Args:
+            config_entry: Existing config entry whose options will be edited.
+
+        Returns:
+            Options flow instance bound to the supplied config entry.
+        """
         return WaterHeaterOptionsFlow(config_entry)
 
     async def _set_unique_id_and_abort_if_configured(self) -> None:
@@ -101,10 +116,14 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self,
                                 user_input: dict | None = None) -> FlowResult:
-        """ Gestion de l'étape 'user'.
-            Point d'entrée du configFlow. Cette méthode est appelée 2 fois:
-            1. 1ere fois sans user_input -> Affichage du formulaire de configuration
-            2. 2eme fois avec les données saisies par l'utilisateur dans user_input -> Sauvegarde des données saisies 
+        """Handle the initial flow step where the transport mode is selected.
+
+        Args:
+            user_input: Optional values submitted by Home Assistant from the form.
+
+        Returns:
+            Flow result that either shows the mode form or advances to the
+            transport-specific step.
         """
         errors = {}
         user_form = vol.Schema( #pylint: disable=invalid-name
@@ -116,25 +135,29 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input:
             self._user_inputs.update(user_input)
             if user_input["Mode"] == "Modbus RTU":
-                # go to next step
+                # Continue with serial-specific fields.
                 return await self.async_step_rtu()
             elif user_input["Mode"] == "Modbus TCP":
-                # go to next step
+                # Continue with network-specific fields.
                 return await self.async_step_tcp()
             else:
                 _LOGGER.warning("no choice :p")
 
-        # first call or error
+        # First call or validation error: display the mode selection form.
         return self.async_show_form(step_id="user", 
                                     data_schema=user_form,
                                     errors=errors)
 
     async def async_step_tcp(self, 
                             user_input: dict | None = None) -> FlowResult:
-        """ Gestion de l'étape 'tcp'.
-            Cette méthode est appelée 2 fois:
-            1. 1ere fois sans user_input -> Affichage du formulaire de configuration
-            2. 2eme fois avec les données saisies par l'utilisateur dans user_input -> Sauvegarde des données saisies 
+        """Handle the Modbus TCP configuration step.
+
+        Args:
+            user_input: Optional TCP settings submitted by Home Assistant.
+
+        Returns:
+            Flow result that shows the TCP form, reports validation errors, or
+            advances to the temperature selection step after a successful probe.
         """
         errors = {}
         tcp_form = vol.Schema( #pylint: disable=invalid-name
@@ -167,7 +190,8 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._disconnect_conn()
                 await self._set_unique_id_and_abort_if_configured()
 
-                # go to next step
+                # The controller answered over Modbus, so continue with entity
+                # preference selection.
                 return await self.async_step_temp()
 
             except CannotConnectError:
@@ -181,17 +205,21 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._disconnect_conn()
                 _LOGGER.exception("Config Flow generic error")
 
-        # first call or error
+        # First call or validation error: display the TCP settings form.
         return self.async_show_form(step_id="tcp", 
                                     data_schema=tcp_form,
                                     errors=errors)
 
     async def async_step_rtu(self, 
                             user_input: dict | None = None) -> FlowResult:
-        """ Gestion de l'étape 'rtu'.
-            Cette méthode est appelée 2 fois:
-            1. 1ere fois sans user_input -> Affichage du formulaire de configuration
-            2. 2eme fois avec les données saisies par l'utilisateur dans user_input -> Sauvegarde des données saisies 
+        """Handle the Modbus RTU configuration step.
+
+        Args:
+            user_input: Optional serial settings submitted by Home Assistant.
+
+        Returns:
+            Flow result that shows the RTU form, reports validation errors, or
+            advances to the temperature selection step after a successful probe.
         """
         errors = {}
         rtu_form = vol.Schema( #pylint: disable=invalid-name
@@ -211,14 +239,13 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input:
             _LOGGER.debug("[config_flow|rtu] values received: {}".format(user_input))
-            # Second call; On memorise les données dans le dictionnaire
+            # Persist the submitted serial settings for the next flow step.
             self._user_inputs.update(user_input)
             self._conn = self._create_conn()
             try:
                 await self._conn.async_connect()
                 if not self._conn.connected():
                     raise CannotConnectError(reason="Client Modbus RTU not connected")
-                #_LOGGER.debug("test communication with clivet system")
                 ret, _ = await self._conn.async_get_firmware_version()
                 if not ret:
                     self._disconnect_conn()
@@ -226,7 +253,8 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._disconnect_conn()
                 await self._set_unique_id_and_abort_if_configured()
 
-                # go to next step
+                # The controller answered over Modbus, so continue with entity
+                # preference selection.
                 return await self.async_step_temp()
 
             except CannotConnectError:
@@ -240,17 +268,22 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._disconnect_conn()
                 _LOGGER.exception("Config Flow generic error")
 
-        # first call or error
+        # First call or validation error: display the serial settings form.
         return self.async_show_form(step_id="rtu", 
                                     data_schema=rtu_form,
                                     errors=errors)
 
     async def async_step_temp(self, 
                                 user_input: dict | None = None) -> FlowResult:
-        """ Gestion de l'étape 'temperature'.
-            Cette méthode est appelée 2 fois:
-            1. 1ere fois sans user_input -> Affichage du formulaire de configuration
-            2. 2eme fois avec les données saisies par l'utilisateur dans user_input -> Sauvegarde des données saisies 
+        """Handle the temperature aggregation preference step.
+
+        Args:
+            user_input: Optional preference selecting the maximum, average, or
+                minimum water temperature strategy.
+
+        Returns:
+            Flow result that shows the preference form or creates the config
+            entry with all collected values.
         """
         errors = {}
         temp_form = vol.Schema({ #pylint: disable=invalid-name
@@ -260,46 +293,64 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input:
             self._user_inputs.update(user_input)
-            # Create entities
+            # Create the entry; platforms are set up by async_setup_entry.
             return self.async_create_entry(title=CONF_NAME,
                                             data=self._user_inputs)
 
-        # first call or error
+        # First call or validation error: display the temperature preference form.
         return self.async_show_form(step_id="temp", 
                                     data_schema=temp_form,
                                     errors=errors)
 
 class KnownError(exceptions.HomeAssistantError):
-    """ Base class for errors known to this config flow
-        [error_name] is the value passed to [errors] in async_show_form, which should match
-        a key under "errors" in string.json
+    """Base class for errors that can be displayed in the config flow.
 
-        [applies_to_field] is the name of the field name that contains the error (for async_show_form)
-        if the field doesn't exist in the form, CONF_BASE will be used instead.
+    Attributes:
+        error_name: Translation key passed to the Home Assistant form errors map.
+        applies_to_field: Form field that should display the error; falls back
+            to the base form error when the field is not present.
     """
     error_name = "unknown_error"
     applies_to_field = CONF_BASE
 
     def __init__(self, *args: object, **kwargs: dict[str, str]) -> None:
+        """Initialize a known flow error.
+
+        Args:
+            *args: Positional exception arguments.
+            **kwargs: Description placeholders exposed to the form.
+        """
         super().__init__(*args)
         self._extra_info = kwargs
 
     def get_errors_and_placeholders(self, schema):
-        """ Return dicts of errors and description_placeholders for adding to async_show_form """
+        """Build Home Assistant form errors and placeholders.
+
+        Args:
+            schema: Voluptuous schema used by the form that will display the
+                error.
+
+        Returns:
+            Tuple containing the errors dictionary and description placeholders.
+        """
         key = self.applies_to_field
         if key not in {k.schema for k in schema}:
             key = CONF_BASE
         return ({key: self.error_name}, self._extra_info or {})
 
 class CannotConnectError(KnownError):
-    """ Error to indicate we cannot connect """
+    """Error raised when the integration cannot communicate with the device."""
     error_name = "cannot_connect"
 
 class WaterHeaterOptionsFlow(OptionsFlow):
     """Options flow to update runtime connection settings."""
 
     def __init__(self, config_entry: ConfigEntry) -> None:
-        """Initialize options flow."""
+        """Initialize options flow.
+
+        Args:
+            config_entry: Config entry whose options are being modified.
+        """
         self._config_entry = config_entry
         self._conn: Operations | None = None
 
@@ -323,7 +374,15 @@ class WaterHeaterOptionsFlow(OptionsFlow):
 
     async def async_step_init(self,
                               user_input: dict | None = None) -> FlowResult:
-        """Manage Clivet options."""
+        """Manage editable Clivet options.
+
+        Args:
+            user_input: Optional option values submitted by Home Assistant.
+
+        Returns:
+            Flow result that shows the options form, reports validation errors,
+            or stores updated options.
+        """
         config = {
             **self._config_entry.data,
             **self._config_entry.options,

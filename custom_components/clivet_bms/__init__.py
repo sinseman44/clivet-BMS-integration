@@ -1,4 +1,4 @@
-""" Initialisation du package de l'intégration Chauffe-Eau Clivet """
+"""Home Assistant setup entry points for the Clivet water heater integration."""
 
 import logging
 
@@ -14,13 +14,26 @@ from .coordinator import WaterHeaterCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload the config entry when options change."""
+    """Reload a config entry after options are changed.
+
+    Args:
+        hass: Home Assistant runtime instance.
+        entry: Config entry whose options were updated.
+    """
     await hass.config_entries.async_reload(entry.entry_id)
 
 async def async_setup_entry(hass: HomeAssistant, 
                             entry: ConfigEntry) -> bool: # pylint: disable=unused-argument
-    """ Creation des entités à partir d'une configEntry """
+    """Set up the Clivet water heater from a config entry.
 
+    Args:
+        hass: Home Assistant runtime instance.
+        entry: Stored config entry containing Modbus settings and options.
+
+    Returns:
+        True when the Modbus connection is validated and platforms are forwarded,
+        False when the configured transport cannot be initialized.
+    """
     hass.data.setdefault(DOMAIN, {})
     config = {**entry.data, **entry.options}
     device:WaterHeater = None
@@ -69,12 +82,13 @@ async def async_setup_entry(hass: HomeAssistant,
         _LOGGER.error("Integration initialisation failed (Mode unknown)")
         return False
     try:
-        # connect to modbus client
+        # Establish the Modbus session before creating entities so platforms only
+        # receive a usable device and coordinator.
         ret = await device.async_connect()
         if not ret:
             _LOGGER.error("Something went wrong when connecting to modbus ...")
             return False
-        # update attributes
+        # Prime the device cache once; entity setup relies on these initial values.
         ret = await device.async_update()
         if not ret:
             _LOGGER.error("Something went wrong when updating datas ...")
@@ -85,7 +99,7 @@ async def async_setup_entry(hass: HomeAssistant,
     except Exception as e:
         _LOGGER.exception("Something went wrong ... {}".format(e))
 
-    # Propagation du configEntry à toutes les plateformes déclarées dans notre intégration
+    # Forward the entry to every Home Assistant platform exposed by this integration.
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
@@ -93,9 +107,15 @@ async def async_setup_entry(hass: HomeAssistant,
 
 async def async_unload_entry(hass: HomeAssistant,
                             entry: ConfigEntry) -> bool:
-    """ Unload a config entry. """
-    # This is called when an entry/configured device is to be removed. The class
-    # needs to unload itself, and remove callbacks
+    """Unload a Clivet config entry and disconnect the Modbus client.
+
+    Args:
+        hass: Home Assistant runtime instance.
+        entry: Config entry being unloaded.
+
+    Returns:
+        True when all platforms unload cleanly, otherwise False.
+    """
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok and hass.data.get(DOMAIN):
         device = hass.data[DOMAIN].pop('device', None)
@@ -106,7 +126,12 @@ async def async_unload_entry(hass: HomeAssistant,
     return unload_ok
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """ Handle removal of an entry """
+    """Disconnect the Modbus client when a config entry is removed.
+
+    Args:
+        hass: Home Assistant runtime instance.
+        entry: Config entry being removed from Home Assistant.
+    """
     _LOGGER.debug("Remove entry")
     if hass.data[DOMAIN]:
         device = hass.data[DOMAIN]['device']

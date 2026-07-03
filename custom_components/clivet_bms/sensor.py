@@ -1,4 +1,4 @@
-""" for sensors components """
+"""Sensor platform exposing Clivet measurements and diagnostics."""
 # https://github.com/home-assistant/core/blob/master/homeassistant/components/sensor/__init__.py
 
 import logging
@@ -48,21 +48,37 @@ _LOGGER = logging.getLogger(__name__)
 MIN_TIME_BETWEEN_UPDATES = timedelta(seconds=30)
 
 def _temperature_unit(unit_mode: UnitMode) -> str:
-    """Return the Home Assistant temperature unit for a Clivet unit mode."""
+    """Translate a Clivet unit mode to a Home Assistant temperature unit.
+
+    Args:
+        unit_mode: Unit enum read from the controller command register.
+
+    Returns:
+        Home Assistant temperature unit constant.
+    """
     if unit_mode == UnitMode.FAHRENHEIT:
         return UnitOfTemperature.FAHRENHEIT
     return UnitOfTemperature.CELSIUS
 
 def _update_temperature_unit(entity: SensorEntity, data: dict) -> None:
-    """Update a temperature sensor unit from coordinator data."""
+    """Update a temperature sensor unit from coordinator data.
+
+    Args:
+        entity: Sensor entity whose native unit should be updated.
+        data: Coordinator payload that may contain the latest `unit` value.
+    """
     if 'unit' in data:
         entity._attr_native_unit_of_measurement = _temperature_unit(data['unit'])
 
 async def async_setup_entry(hass: HomeAssistant,
                             entry: ConfigEntry,
                             async_add_entities: AddEntitiesCallback):
-    """ Configuration des entités sensor à partir de la configuration
-        ConfigEntry passée en argument
+    """Set up Clivet sensor entities.
+
+    Args:
+        hass: Home Assistant runtime instance.
+        entry: Config entry that owns the platform setup.
+        async_add_entities: Callback used to register platform entities.
     """
     entities = []
     device = hass.data[DOMAIN]["device"]
@@ -96,7 +112,7 @@ async def async_setup_entry(hass: HomeAssistant,
 
 class DiagnosticsSensor(SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Static diagnostic sensor exposing one config entry field."""
     _attr_has_entity_name: bool = True
     _attr_entity_category: EntityCategory | None = EntityCategory.DIAGNOSTIC
 
@@ -105,7 +121,13 @@ class DiagnosticsSensor(SensorEntity):
                     name:str, # pylint: disable=unused-argument
                     entry_infos, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize a static config diagnostic sensor.
+
+        Args:
+            device: Clivet water heater client used for device metadata.
+            name: Config entry field name exposed as the sensor value.
+            entry_infos: Config entry data used as the static value source.
+        """
         self._device = device
         self._attr_name = f"{self._device.name} {name}"
         self._attr_entity_registry_enabled_default = True
@@ -115,16 +137,25 @@ class DiagnosticsSensor(SensorEntity):
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for configuration diagnostics.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:monitor"
 
     @property
     def should_poll(self) -> bool:
-        """ Do not poll for those entities """
+        """Return whether Home Assistant should poll this static sensor.
+
+        Returns:
+            Always False because the value comes from config entry data.
+        """
         return False
 
 class DiagModbusSensor(SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Static diagnostic sensor describing the Modbus connection."""
     _attr_has_entity_name: bool = True
     _attr_entity_category: EntityCategory | None = EntityCategory.DIAGNOSTIC
 
@@ -132,7 +163,12 @@ class DiagModbusSensor(SensorEntity):
                     device: WaterHeater, # pylint: disable=unused-argument,
                     entry_infos, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the Modbus connection diagnostic sensor.
+
+        Args:
+            device: Clivet water heater client used for device metadata.
+            entry_infos: Config entry data containing RTU or TCP settings.
+        """
         self._device = device
         self._attr_entity_registry_enabled_default = True
         self._attr_device_info = self._device.device_info
@@ -150,16 +186,25 @@ class DiagModbusSensor(SensorEntity):
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for Modbus diagnostics.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:monitor"
 
     @property
     def should_poll(self) -> bool:
-        """ Do not poll for those entities """
+        """Return whether Home Assistant should poll this static sensor.
+
+        Returns:
+            Always False because the value comes from config entry data.
+        """
         return False
 
 class DiagT5USensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing the upper tank water temperature T5U."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "water_temp_upper_pos"
     _attr_device_class: SensorDeviceClass | None = SensorDeviceClass.TEMPERATURE
@@ -168,7 +213,12 @@ class DiagT5USensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the upper tank water temperature sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Water temp in upper position"
@@ -180,16 +230,25 @@ class DiagT5USensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for this temperature sensor.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:thermometer"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator T5U temperature data to the sensor state."""
         if 'T5U' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] T5U:{}".format(self.coordinator.data['T5U']))
             _update_temperature_unit(self, self.coordinator.data)
@@ -200,7 +259,7 @@ class DiagT5USensor(CoordinatorEntity, SensorEntity):
 
 class DiagT5LSensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing the lower tank water temperature T5L."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "water_temp_lower_pos"
     _attr_device_class: SensorDeviceClass | None = SensorDeviceClass.TEMPERATURE
@@ -209,7 +268,12 @@ class DiagT5LSensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the lower tank water temperature sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Water temp in lower position"
@@ -221,16 +285,25 @@ class DiagT5LSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for this temperature sensor.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:thermometer"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator T5L temperature data to the sensor state."""
         if 'T5L' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] T5L:{}".format(self.coordinator.data['T5L']))
             _update_temperature_unit(self, self.coordinator.data)
@@ -241,7 +314,7 @@ class DiagT5LSensor(CoordinatorEntity, SensorEntity):
 
 class DiagT3Sensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing condenser temperature T3."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "t3_temp"
     _attr_device_class: SensorDeviceClass | None = SensorDeviceClass.TEMPERATURE
@@ -250,7 +323,12 @@ class DiagT3Sensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the condenser temperature sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Condenser temperature"
@@ -262,16 +340,25 @@ class DiagT3Sensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for this temperature sensor.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:thermometer"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator T3 temperature data to the sensor state."""
         if 'T3' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] T3:{}".format(self.coordinator.data['T3']))
             _update_temperature_unit(self, self.coordinator.data)
@@ -282,7 +369,7 @@ class DiagT3Sensor(CoordinatorEntity, SensorEntity):
 
 class DiagT4Sensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing outdoor ambient temperature T4."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "t4_temp"
     _attr_device_class: SensorDeviceClass | None = SensorDeviceClass.TEMPERATURE
@@ -291,7 +378,12 @@ class DiagT4Sensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the outdoor ambient temperature sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Outdoor ambient temperature"
@@ -303,16 +395,25 @@ class DiagT4Sensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for this temperature sensor.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:thermometer"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator T4 temperature data to the sensor state."""
         if 'T4' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] T4:{}".format(self.coordinator.data['T4']))
             _update_temperature_unit(self, self.coordinator.data)
@@ -323,7 +424,7 @@ class DiagT4Sensor(CoordinatorEntity, SensorEntity):
 
 class DiagTPSensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing compressor exhaust gas temperature TP."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "tp_temp"
     _attr_device_class: SensorDeviceClass | None = SensorDeviceClass.TEMPERATURE
@@ -332,7 +433,12 @@ class DiagTPSensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the compressor exhaust gas temperature sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Compressor exhaust temperature"
@@ -344,16 +450,25 @@ class DiagTPSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for this temperature sensor.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:thermometer"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator TP temperature data to the sensor state."""
         if 'TP' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] TP:{}".format(self.coordinator.data['TP']))
             _update_temperature_unit(self, self.coordinator.data)
@@ -364,7 +479,7 @@ class DiagTPSensor(CoordinatorEntity, SensorEntity):
 
 class DiagTHSensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing suction temperature TH."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "th_temp"
     _attr_device_class: SensorDeviceClass | None = SensorDeviceClass.TEMPERATURE
@@ -373,7 +488,12 @@ class DiagTHSensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the suction temperature sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Suction temperature"
@@ -385,16 +505,25 @@ class DiagTHSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for this temperature sensor.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:thermometer"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator TH temperature data to the sensor state."""
         if 'TH' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] TH:{}".format(self.coordinator.data['TH']))
             _update_temperature_unit(self, self.coordinator.data)
@@ -405,7 +534,7 @@ class DiagTHSensor(CoordinatorEntity, SensorEntity):
 
 class DiagTXSensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing display temperature TX."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "tx_temp"
     _attr_device_class: SensorDeviceClass | None = SensorDeviceClass.TEMPERATURE
@@ -414,7 +543,12 @@ class DiagTXSensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the display temperature sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Display temperature"
@@ -426,16 +560,25 @@ class DiagTXSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for this temperature sensor.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:thermometer"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator TX temperature data to the sensor state."""
         if 'TX' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] TX:{}".format(self.coordinator.data['TX']))
             _update_temperature_unit(self, self.coordinator.data)
@@ -446,7 +589,7 @@ class DiagTXSensor(CoordinatorEntity, SensorEntity):
 
 class RemainingHotWaterSensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing the remaining hot water value reported by the unit."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "remaining_hot_water"
 
@@ -454,7 +597,12 @@ class RemainingHotWaterSensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the remaining hot water sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         self._attr_entity_registry_enabled_default = True
@@ -464,16 +612,25 @@ class RemainingHotWaterSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for remaining hot water.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:water-boiler"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator remaining hot water data to the sensor state."""
         if 'remaining_hot_water' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] Remaining hot water:{}".format(self.coordinator.data['remaining_hot_water']))
             self._attr_native_value = self.coordinator.data['remaining_hot_water']
@@ -483,7 +640,7 @@ class RemainingHotWaterSensor(CoordinatorEntity, SensorEntity):
 
 class DiagCompTimeSensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing compressor running time."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "comp_time"
     _attr_device_class: SensorDeviceClass | None = SensorDeviceClass.DURATION
@@ -493,7 +650,12 @@ class DiagCompTimeSensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the compressor running time sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Compressor running time"
@@ -504,16 +666,25 @@ class DiagCompTimeSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for compressor running time.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:clock-outline"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator compressor running time data to the sensor state."""
         if 'comp_time' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] Compressor time:{}".format(self.coordinator.data['comp_time']))
             self._attr_native_value = "{}".format(self.coordinator.data['comp_time'])
@@ -523,7 +694,7 @@ class DiagCompTimeSensor(CoordinatorEntity, SensorEntity):
 
 class DiagModelSensor(SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Static diagnostic sensor exposing the controller model."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "model"
     _attr_entity_category: EntityCategory | None = EntityCategory.DIAGNOSTIC
@@ -531,7 +702,11 @@ class DiagModelSensor(SensorEntity):
     def __init__(self,
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the model diagnostic sensor.
+
+        Args:
+            device: Clivet water heater client used for state and metadata.
+        """
         self._device = device
         #self._attr_name = f"Model"
         self._attr_entity_registry_enabled_default = True
@@ -541,21 +716,34 @@ class DiagModelSensor(SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for model diagnostics.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:text-short"
 
     @property
     def should_poll(self) -> bool:
-        """ Do not poll for those entities """
+        """Return whether Home Assistant should poll this static sensor.
+
+        Returns:
+            Always False because the value is populated during device updates.
+        """
         return False
 
 class DiagMainVersionSensor(SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Static diagnostic sensor exposing the main PCB firmware version."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "pcb_version"
     _attr_entity_category: EntityCategory | None = EntityCategory.DIAGNOSTIC
@@ -563,7 +751,11 @@ class DiagMainVersionSensor(SensorEntity):
     def __init__(self,
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the main PCB firmware version sensor.
+
+        Args:
+            device: Clivet water heater client used for state and metadata.
+        """
         self._device = device
         #self._attr_name = f"PCB firmware version"
         self._attr_entity_registry_enabled_default = True
@@ -573,21 +765,34 @@ class DiagMainVersionSensor(SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for firmware diagnostics.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:text-short"
 
     @property
     def should_poll(self) -> bool:
-        """ Do not poll for those entities """
+        """Return whether Home Assistant should poll this static sensor.
+
+        Returns:
+            Always False because the value is populated during device updates.
+        """
         return False
 
 class DiagWireVersionSensor(SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Static diagnostic sensor exposing the wire controller firmware version."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "wire_version"
     _attr_entity_category: EntityCategory | None = EntityCategory.DIAGNOSTIC
@@ -595,7 +800,11 @@ class DiagWireVersionSensor(SensorEntity):
     def __init__(self,
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the wire controller firmware version sensor.
+
+        Args:
+            device: Clivet water heater client used for state and metadata.
+        """
         self._device = device
         #self._attr_name = f"Wire controller firmware version"
         self._attr_entity_registry_enabled_default = True
@@ -605,21 +814,34 @@ class DiagWireVersionSensor(SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for firmware diagnostics.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:text-short"
 
     @property
     def should_poll(self) -> bool:
-        """ Do not poll for those entities """
+        """Return whether Home Assistant should poll this static sensor.
+
+        Returns:
+            Always False because the value is populated during device updates.
+        """
         return False
 
 class CompCurrentSensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing compressor current."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "comp_current"
     _attr_device_class: SensorDeviceClass | None = SensorDeviceClass.CURRENT
@@ -629,7 +851,12 @@ class CompCurrentSensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the compressor current sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Compressor current"
@@ -640,16 +867,25 @@ class CompCurrentSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for compressor current.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:pump"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator compressor current data to the sensor state."""
         if 'comp_current' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] compressor current:{}".format(self.coordinator.data['comp_current']))
             self._attr_native_value = "{}".format(self.coordinator.data['comp_current'])
@@ -659,7 +895,7 @@ class CompCurrentSensor(CoordinatorEntity, SensorEntity):
 
 class FanSpeedSensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing fan speed."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "fan_speed"
     _attr_entity_category: EntityCategory | None = EntityCategory.DIAGNOSTIC
@@ -668,7 +904,12 @@ class FanSpeedSensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the fan speed sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Fan speed"
@@ -679,16 +920,25 @@ class FanSpeedSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for fan speed.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:fan"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator fan speed data to the sensor state."""
         if 'fan_speed' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] fan speed:{}".format(self.coordinator.data['fan_speed']))
             self._attr_native_value = "{}".format(self.coordinator.data['fan_speed'])
@@ -698,7 +948,7 @@ class FanSpeedSensor(CoordinatorEntity, SensorEntity):
 
 class ErrCodeSensor(CoordinatorEntity, SensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a Sensor """
+    """Sensor exposing the error/protect code string."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "err_code"
     _attr_entity_category: EntityCategory | None = EntityCategory.DIAGNOSTIC
@@ -707,7 +957,12 @@ class ErrCodeSensor(CoordinatorEntity, SensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument
                     ) -> None:
-        """ Class constructor """
+        """Initialize the error/protect code sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Error Code"
@@ -718,16 +973,25 @@ class ErrCodeSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for error/protect codes.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:alert-circle-outline"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator error/protect code data to the sensor state."""
         if 'err_code' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] Error code:{}".format(self.coordinator.data['err_code']))
             self._attr_native_value = "{}".format(self.coordinator.data['err_code'])

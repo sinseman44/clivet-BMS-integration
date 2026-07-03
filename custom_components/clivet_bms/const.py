@@ -1,4 +1,4 @@
-""" consts for clivet BMS """
+"""Home Assistant constants and translation maps for the Clivet integration."""
 
 from datetime import timedelta
 

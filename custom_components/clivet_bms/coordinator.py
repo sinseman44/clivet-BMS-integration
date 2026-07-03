@@ -1,4 +1,4 @@
-""" for Coordinator integration. """
+"""Coordinator used to poll the Clivet Modbus device."""
 from __future__ import annotations
 from datetime import timedelta
 import logging
@@ -18,14 +18,20 @@ from .clivet.device import WaterHeater
 _LOGGER = logging.getLogger(__name__)
 
 class WaterHeaterCoordinator(DataUpdateCoordinator):
-    """ clivet coordinator """
+    """Coordinate periodic state refreshes for Clivet entities."""
 
     def __init__(self,
                     hass: HomeAssistant, 
                     device: WaterHeater,
                     update_interval: int,
                 ) -> None:
-        """ Class constructor """
+        """Initialize the coordinator.
+
+        Args:
+            hass: Home Assistant runtime instance.
+            device: Clivet water heater client used as the polling backend.
+            update_interval: Polling interval in seconds, configured by the user.
+        """
         self._device = device
         super().__init__(
             hass,
@@ -38,7 +44,15 @@ class WaterHeaterCoordinator(DataUpdateCoordinator):
         )
 
     async def _async_update_data(self) -> dict:
-        """Fetch data from the Clivet water heater."""
+        """Fetch the latest device state.
+
+        Returns:
+            Dictionary of normalized water heater values consumed by entities.
+
+        Raises:
+            UpdateFailed: When the Modbus client raises an exception or returns
+                no state payload.
+        """
         try:
             data = await self._device.async_update()
         except Exception as err:

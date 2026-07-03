@@ -1,5 +1,4 @@
-# Constants for Water Heater Modbus RTU/TCP
-# d'après la documentation officielle
+"""Modbus constants and enums for the Clivet water heater protocol."""
 
 from enum import Enum
 
@@ -22,22 +21,36 @@ DEFAULT_BYTESIZE = 8
 REG_POWER_STATE = 0
 
 class PowerState(Enum):
+    """Power states stored in register 0."""
+
     STATE_OFF = 0
     STATE_ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 # Setting Mode
 REG_SETTING_MODE = 1
 
 class SettingMode(Enum):
+    """Setting modes stored in register 1."""
+
     INVALID = 1
     HYBRID = 2
     E_HEATER = 3
     VACATION = 4
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 # Setting the temperature Ts
@@ -63,48 +76,92 @@ MAX_F_TEMP = 158
 REG_CMD_FUNCS = 3
 
 class UnitMode(Enum):
+    """Temperature unit flag stored in command function register 3."""
+
     CELCIUS = 0
     FAHRENHEIT = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class DisinfectFunc(Enum):
+    """Disinfect command flag stored in command function register 3."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class RemoterMode(Enum):
+    """Remote controller enable flag stored in command function register 3."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class RemoterSignal(Enum):
+    """Remote panel availability flag stored in command function register 3."""
+
     PANEL_CAN_WORK = 0
     PANEL_CANNOT_WORK = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class SGCmd(Enum):
+    """Smart Grid command flag stored in command function register 3."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class EVUCmd(Enum):
+    """EVU command flag stored in command function register 3."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class SolarSignal(Enum):
+    """Solar signal flag stored in command function register 3."""
+
     PANEL_CAN_WORK = 0
     PANEL_CANNOT_WORK = 1
     # Backward-compatible aliases kept for existing internal references.
@@ -112,6 +169,11 @@ class SolarSignal(Enum):
     SOLAR_PANEL_OFF = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 # Hour
@@ -124,6 +186,8 @@ REG_MINUTE = 5
 REG_OPERATING_MODE = 100
 
 class OperatingMode(Enum):
+    """Operating modes stored in register 100."""
+
     UNKNOWN_0 = 0
     INVALID = 1
     HYBRID = 2
@@ -135,6 +199,11 @@ class OperatingMode(Enum):
     OFF = 8
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 # Water temperature in upper position of water tank
@@ -165,59 +234,115 @@ REG_COMPRESSOR_CURRENT = 108
 REG_LOAD_OUTPUT = 109
 
 class AlarmStatus(Enum):
+    """Alarm bit decoded from load output register 109."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class SolarPanelWaterPumpStatus(Enum):
+    """Solar panel water pump bit decoded from load output register 109."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class FanSpeedHighStatus(Enum):
+    """High fan speed bit decoded from load output register 109."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class FanSpeedMediumStatus(Enum):
+    """Medium fan speed bit decoded from load output register 109."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class FanSpeedLowStatus(Enum):
+    """Low fan speed bit decoded from load output register 109."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class FourWayValveStatus(Enum):
+    """Four-way valve bit decoded from load output register 109."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class ElectricHeaterStatus(Enum):
+    """Electric heater bit decoded from load output register 109."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class CompressorStatus(Enum):
+    """Compressor bit decoded from load output register 109."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 # Error Protect Code
@@ -239,31 +364,59 @@ REG_REMAINING_HOT_WATER = 114
 REG_AUX_STATUS = 115
 
 class WifiStatus(Enum):
+    """Wi-Fi status bit decoded from auxiliary status register 115."""
+
     NOT_CONNECT = 0
     CONNECT = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class DefrostMode(Enum):
+    """Defrost bit decoded from auxiliary status register 115."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class SolarKitMode(Enum):
+    """Solar kit bit decoded from auxiliary status register 115."""
+
     OFF = 0
     ON = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 class VacationMode(Enum):
+    """Vacation mode bit decoded from auxiliary status register 115."""
+
     NOT_ACTIVE = 0
     ACTIVE = 1
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 # Compressor running time
@@ -273,10 +426,17 @@ REG_COMP_RUN_TIME = 116
 REG_MODEL = 117
 
 class Model(Enum):
+    """Water heater model values stored in register 117."""
+
     MODEL_190 = 1
     MODEL_300 = 2
 
     def __int__(self):
+        """Return the raw Modbus value.
+
+        Returns:
+            Integer value stored in the enum member.
+        """
         return self.value
 
 # Main PCB firmware version

@@ -1,4 +1,4 @@
-""" for Binary sensors components """
+"""Binary sensor platform exposing Clivet runtime status bits."""
 # https://github.com/home-assistant/core/blob/master/homeassistant/components/binary_sensor/__init__.py
 
 import logging
@@ -47,8 +47,12 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(hass: HomeAssistant,
                             entry: ConfigEntry,
                             async_add_entities: AddEntitiesCallback):
-    """ Configuration des entités text à partir de la configuration
-        ConfigEntry passée en argument
+    """Set up Clivet binary sensor entities.
+
+    Args:
+        hass: Home Assistant runtime instance.
+        entry: Config entry that owns the platform setup.
+        async_add_entities: Callback used to register platform entities.
     """
     entities = []
     device = hass.data[DOMAIN]["device"]
@@ -66,7 +70,7 @@ async def async_setup_entry(hass: HomeAssistant,
 
 class WifiSensor(CoordinatorEntity, BinarySensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a binary sensor """
+    """Binary sensor reporting controller Wi-Fi connectivity."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "wifi"
     _attr_device_class: BinarySensorDeviceClass | None = BinarySensorDeviceClass.CONNECTIVITY
@@ -78,7 +82,12 @@ class WifiSensor(CoordinatorEntity, BinarySensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument,
                     ) -> None:
-        """ Class constructor """
+        """Initialize the Wi-Fi connectivity binary sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Wifi connection status"
@@ -93,16 +102,25 @@ class WifiSensor(CoordinatorEntity, BinarySensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for Wi-Fi connectivity.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:wifi"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator Wi-Fi data to the binary sensor state."""
         if 'wifi' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] wifi:{}".format(self.coordinator.data['wifi']))
             self._attr_is_on = WIFI_TRANSLATION[int(self.coordinator.data['wifi'])]
@@ -116,7 +134,7 @@ class WifiSensor(CoordinatorEntity, BinarySensorEntity):
 
 class DefrostSensor(CoordinatorEntity, BinarySensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a binary sensor """
+    """Binary sensor reporting whether defrost is active."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "defrost"
     _attr_device_class: BinarySensorDeviceClass | None = BinarySensorDeviceClass.RUNNING
@@ -127,7 +145,12 @@ class DefrostSensor(CoordinatorEntity, BinarySensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument,
                     ) -> None:
-        """ Class constructor """
+        """Initialize the defrost binary sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Defrost status"
@@ -142,16 +165,25 @@ class DefrostSensor(CoordinatorEntity, BinarySensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for defrost state.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:snowflake-melt"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator defrost data to the binary sensor state."""
         if 'defrost' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] defrost:{}".format(self.coordinator.data['defrost']))
             self._attr_is_on = DEFROST_TRANSLATION[int(self.coordinator.data['defrost'])]
@@ -165,7 +197,7 @@ class DefrostSensor(CoordinatorEntity, BinarySensorEntity):
 
 class SolarSensor(CoordinatorEntity, BinarySensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a binary sensor """
+    """Binary sensor reporting whether the solar kit is active."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "solar_kit"
     _attr_device_class: BinarySensorDeviceClass | None = BinarySensorDeviceClass.RUNNING
@@ -177,7 +209,12 @@ class SolarSensor(CoordinatorEntity, BinarySensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument,
                     ) -> None:
-        """ Class constructor """
+        """Initialize the solar kit binary sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Solar kit status"
@@ -192,16 +229,25 @@ class SolarSensor(CoordinatorEntity, BinarySensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for solar kit state.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:solar-power"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator solar kit data to the binary sensor state."""
         if 'solar_kit' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] solar kit:{}".format(self.coordinator.data['solar_kit']))
             self._attr_is_on = SOLAR_TRANSLATION[int(self.coordinator.data['solar_kit'])]
@@ -215,7 +261,7 @@ class SolarSensor(CoordinatorEntity, BinarySensorEntity):
 
 class AlarmSensor(CoordinatorEntity, BinarySensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a binary sensor """
+    """Binary sensor reporting whether the controller alarm is active."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "alarm"
     _attr_device_class: BinarySensorDeviceClass | None = BinarySensorDeviceClass.RUNNING
@@ -227,7 +273,12 @@ class AlarmSensor(CoordinatorEntity, BinarySensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument,
                     ) -> None:
-        """ Class constructor """
+        """Initialize the alarm binary sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Alarm"
@@ -242,16 +293,25 @@ class AlarmSensor(CoordinatorEntity, BinarySensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for alarm state.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:alarm-light"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator alarm data to the binary sensor state."""
         if 'alarm' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] alarm:{}".format(self.coordinator.data['alarm']))
             self._attr_is_on = ALARM_TRANSLATION[int(self.coordinator.data['alarm'])]
@@ -265,7 +325,7 @@ class AlarmSensor(CoordinatorEntity, BinarySensorEntity):
 
 class CompressorSensor(CoordinatorEntity, BinarySensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a binary sensor """
+    """Binary sensor reporting whether the compressor is running."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "compressor"
     _attr_device_class: BinarySensorDeviceClass | None = BinarySensorDeviceClass.RUNNING
@@ -276,7 +336,12 @@ class CompressorSensor(CoordinatorEntity, BinarySensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument,
                     ) -> None:
-        """ Class constructor """
+        """Initialize the compressor binary sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Compressor"
@@ -291,16 +356,25 @@ class CompressorSensor(CoordinatorEntity, BinarySensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for compressor state.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:pump"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator compressor data to the binary sensor state."""
         if 'compressor' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] compressor:{}".format(self.coordinator.data['compressor']))
             self._attr_is_on = COMPRESSOR_TRANSLATION[int(self.coordinator.data['compressor'])]
@@ -314,7 +388,7 @@ class CompressorSensor(CoordinatorEntity, BinarySensorEntity):
 
 class ElectricHeaterSensor(CoordinatorEntity, BinarySensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a binary sensor """
+    """Binary sensor reporting whether the electric heater is running."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "elec_heater"
     _attr_device_class: BinarySensorDeviceClass | None = BinarySensorDeviceClass.RUNNING
@@ -325,7 +399,12 @@ class ElectricHeaterSensor(CoordinatorEntity, BinarySensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument,
                     ) -> None:
-        """ Class constructor """
+        """Initialize the electric heater binary sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Electric Heater"
@@ -340,16 +419,25 @@ class ElectricHeaterSensor(CoordinatorEntity, BinarySensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for electric heater state.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:radiator"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator electric heater data to the binary sensor state."""
         if 'elecHeater' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] Electric Heater:{}".format(self.coordinator.data['elecHeater']))
             self._attr_is_on = E_HEATER_TRANSLATION[int(self.coordinator.data['elecHeater'])]
@@ -363,7 +451,7 @@ class ElectricHeaterSensor(CoordinatorEntity, BinarySensorEntity):
 
 class FourWayValveSensor(CoordinatorEntity, BinarySensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a binary sensor """
+    """Binary sensor reporting whether the four-way valve is active."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "valve"
     _attr_device_class: BinarySensorDeviceClass | None = BinarySensorDeviceClass.RUNNING
@@ -374,7 +462,12 @@ class FourWayValveSensor(CoordinatorEntity, BinarySensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument,
                     ) -> None:
-        """ Class constructor """
+        """Initialize the four-way valve binary sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"4 Way valve"
@@ -389,16 +482,25 @@ class FourWayValveSensor(CoordinatorEntity, BinarySensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for four-way valve state.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:pipe-valve"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator four-way valve data to the binary sensor state."""
         if 'valve' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] 4 way valve:{}".format(self.coordinator.data['valve']))
             self._attr_is_on = VALVE_TRANSLATION[int(self.coordinator.data['valve'])]
@@ -412,7 +514,7 @@ class FourWayValveSensor(CoordinatorEntity, BinarySensorEntity):
 
 class SolarPanelPumpSensor(CoordinatorEntity, BinarySensorEntity):
     # pylint: disable = too-many-instance-attributes
-    """ Representation of a binary sensor """
+    """Binary sensor reporting whether the solar panel water pump is running."""
     _attr_has_entity_name: bool = True
     _attr_translation_key:str = "solar_panel_pump"
     _attr_device_class: BinarySensorDeviceClass | None = BinarySensorDeviceClass.RUNNING
@@ -424,7 +526,12 @@ class SolarPanelPumpSensor(CoordinatorEntity, BinarySensorEntity):
                     coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                     device: WaterHeater, # pylint: disable=unused-argument,
                     ) -> None:
-        """ Class constructor """
+        """Initialize the solar panel water pump binary sensor.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for initial state and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         #self._attr_name = f"Solar panel water pump"
@@ -439,16 +546,25 @@ class SolarPanelPumpSensor(CoordinatorEntity, BinarySensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Get Device information."""
+        """Return Home Assistant device registry information.
+
+        Returns:
+            Device registry metadata shared by all Clivet entities.
+        """
         return self._attr_device_info
 
     @property
     def icon(self) -> str | None:
+        """Return the icon for solar panel water pump state.
+
+        Returns:
+            Icon name used by Home Assistant.
+        """
         return "mdi:water-pump"
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator solar pump data to the binary sensor state."""
         if 'solarPump' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] solar panel water pump:{}".format(self.coordinator.data['solarPump']))
             self._attr_is_on = SOLAR_PUMP_TRANSLATION[int(self.coordinator.data['solarPump'])]
