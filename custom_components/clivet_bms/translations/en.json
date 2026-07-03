@@ -50,6 +50,9 @@
         },
         "error": {
             "cannot_connect": "Unable to connect to the Clivet system"
+        },
+        "abort": {
+            "already_configured": "This Clivet controller is already configured"
         }
     },
     "entity": {
@@ -148,6 +151,23 @@
             "modbus_debug": {
                 "name": "Debug Modbus"
             }
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Clivet BMS options",
+                "description": "Update the Modbus RTU communication device.",
+                "data": {
+                    "Device": "RS485 Modbus communication device"
+                }
+            }
+        },
+        "error": {
+            "cannot_connect": "Unable to connect to the Clivet system"
+        },
+        "abort": {
+            "not_supported": "Options are only available for Modbus RTU entries"
         }
     }
 }

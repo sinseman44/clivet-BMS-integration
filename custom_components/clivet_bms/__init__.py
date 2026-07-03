@@ -13,24 +13,29 @@ from .coordinator import WaterHeaterCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
+async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload the config entry when options change."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
 async def async_setup_entry(hass: HomeAssistant, 
                             entry: ConfigEntry) -> bool: # pylint: disable=unused-argument
     """ Creation des entités à partir d'une configEntry """
 
     hass.data.setdefault(DOMAIN, {})
+    config = {**entry.data, **entry.options}
     device:WaterHeater = None
-    debug:bool = entry.data['Debug']
-    timeout:int = entry.data['Timeout']
-    name:str = entry.data['Name']
-    choice:str = entry.data['Choice']
-    if entry.data['Mode'] == 'Modbus RTU':
-        port:str = entry.data['Device']
-        addr:int = entry.data['Address']
-        baudrate:int = entry.data['Baudrate']
-        parity:str = entry.data['Parity'][0]
-        bytesize:int = entry.data['Sizebyte']
-        stopbits:int = entry.data['Stopbits']
-        device = WaterHeater(mode=entry.data['Mode'],
+    debug:bool = config['Debug']
+    timeout:int = config['Timeout']
+    name:str = config['Name']
+    choice:str = config['Choice']
+    if config['Mode'] == 'Modbus RTU':
+        port:str = config['Device']
+        addr:int = config['Address']
+        baudrate:int = config['Baudrate']
+        parity:str = config['Parity'][0]
+        bytesize:int = config['Sizebyte']
+        stopbits:int = config['Stopbits']
+        device = WaterHeater(mode=config['Mode'],
                             name=name,
                             timeout=timeout,
                             debug=debug,
@@ -41,14 +46,14 @@ async def async_setup_entry(hass: HomeAssistant,
                             parity=parity,
                             bytesize=bytesize,
                             stopbits=stopbits)
-    elif entry.data['Mode'] == 'Modbus TCP':
-        port:int = entry.data['Port']
-        addr:str = entry.data['Address']
-        modbus:int = entry.data['Modbus']
-        retries:int = entry.data['Retries']
-        reco_delay_min:float = entry.data['Reconnect_delay_min']
-        reco_delay_max:float = entry.data['Reconnect_delay_max']
-        device = WaterHeater(mode=entry.data['Mode'],
+    elif config['Mode'] == 'Modbus TCP':
+        port:int = config['Port']
+        addr:str = config['Address']
+        modbus:int = config['Modbus']
+        retries:int = config['Retries']
+        reco_delay_min:float = config['Reconnect_delay_min']
+        reco_delay_max:float = config['Reconnect_delay_max']
+        device = WaterHeater(mode=config['Mode'],
                             name=name,
                             timeout=timeout,
                             debug=debug,
@@ -81,6 +86,7 @@ async def async_setup_entry(hass: HomeAssistant,
 
     # Propagation du configEntry à toutes les plateformes déclarées dans notre intégration
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     return True
 
@@ -90,6 +96,11 @@ async def async_unload_entry(hass: HomeAssistant,
     # This is called when an entry/configured device is to be removed. The class
     # needs to unload itself, and remove callbacks
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok and hass.data.get(DOMAIN):
+        device = hass.data[DOMAIN].pop('device', None)
+        hass.data[DOMAIN].pop('coordinator', None)
+        if device and device.connected():
+            device.disconnect()
     _LOGGER.debug("Unload entries: {}".format(unload_ok))
     return unload_ok
 

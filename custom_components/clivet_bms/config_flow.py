@@ -5,8 +5,9 @@ import voluptuous as vol
 
 from homeassistant import exceptions
 import homeassistant.helpers.config_validation as cv
-from homeassistant.config_entries import ConfigFlow
-from homeassistant.data_entry_flow import FlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
+from homeassistant.core import callback
+from homeassistant.data_entry_flow import AbortFlow, FlowResult
 from homeassistant.const import CONF_BASE
 from .const import DOMAIN, CONF_NAME
 
@@ -27,6 +28,28 @@ from .clivet.const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+def _create_conn_from_config(config: dict) -> Operations:
+    """Create a temporary Modbus client from config flow data/options."""
+    if config["Mode"] == "Modbus RTU":
+        return Operations(mode="Modbus RTU",
+                          timeout=config["Timeout"],
+                          debug=config["Debug"],
+                          port=config["Device"],
+                          addr=config["Address"],
+                          baudrate=int(config["Baudrate"]),
+                          parity=config["Parity"][0],
+                          stopbits=config["Stopbits"],
+                          bytesize=config["Sizebyte"])
+    return Operations(mode="Modbus TCP",
+                      timeout=config["Timeout"],
+                      debug=config["Debug"],
+                      addr=config["Address"],
+                      port=config["Port"],
+                      modbus=config["Modbus"],
+                      retries=config["Retries"],
+                      reco_delay_min=config["Reconnect_delay_min"],
+                      reco_delay_max=config["Reconnect_delay_max"])
+
 class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
     """ La classe qui implémente le config flow notre DOMAIN. 
         Elle doit dériver de FlowHandler
@@ -35,9 +58,44 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
     # La version de notre configFlow va permettre de migrer les entités
     # vers une version plus récente en cas de changement
     VERSION = 1
-    # le dictionnaire qui va recevoir tous les user_input. On le vide au démarrage
-    _user_inputs: dict = {}
-    _conn = None
+
+    def __init__(self) -> None:
+        """Initialize config flow instance state."""
+        # le dictionnaire qui va recevoir tous les user_input. On le vide au démarrage
+        self._user_inputs: dict = {}
+        self._conn: Operations | None = None
+
+    def _disconnect_conn(self) -> None:
+        """Disconnect the temporary Modbus client used during config flow."""
+        if self._conn and self._conn.connected():
+            self._conn.disconnect()
+        self._conn = None
+
+    def _create_conn(self) -> Operations:
+        """Create a fresh temporary Modbus client from collected inputs."""
+        return _create_conn_from_config(self._user_inputs)
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Return the options flow for this integration."""
+        return WaterHeaterOptionsFlow(config_entry)
+
+    async def _set_unique_id_and_abort_if_configured(self) -> None:
+        """Set a stable unique id for this controller and abort duplicates."""
+        if self._user_inputs["Mode"] == "Modbus RTU":
+            unique_id = (
+                f"rtu:{self._user_inputs['Device']}:"
+                f"{self._user_inputs['Address']}"
+            )
+        else:
+            unique_id = (
+                f"tcp:{self._user_inputs['Address']}:"
+                f"{self._user_inputs['Port']}:"
+                f"{self._user_inputs['Modbus']}"
+            )
+        await self.async_set_unique_id(unique_id)
+        self._abort_if_unique_id_configured()
 
     async def async_step_user(self,
                                 user_input: dict | None = None) -> FlowResult:
@@ -93,15 +151,7 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input:
             _LOGGER.debug("[config_flow|tcp] values received: {}".format(user_input))
             self._user_inputs.update(user_input)
-            self._conn = Operations(mode="Modbus TCP",
-                                    timeout=self._user_inputs["Timeout"],
-                                    debug=self._user_inputs["Debug"],
-                                    addr=self._user_inputs["Address"],
-                                    port=self._user_inputs["Port"],
-                                    modbus=self._user_inputs["Modbus"],
-                                    retries=self._user_inputs["Retries"],
-                                    reco_delay_min=self._user_inputs["Reconnect_delay_min"],
-                                    reco_delay_max=self._user_inputs["Reconnect_delay_max"])
+            self._conn = self._create_conn()
             try:
                 await self._conn.async_connect()
                 if not self._conn.connected():
@@ -109,17 +159,23 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
                 _LOGGER.debug("test communication with water heater system")
                 ret, _ = await self._conn.async_get_firmware_version()
                 if not ret:
-                    self._conn.disconnect()
+                    self._disconnect_conn()
                     raise CannotConnectError(reason="Communication error")
-                self._conn.disconnect()
+                self._disconnect_conn()
+                await self._set_unique_id_and_abort_if_configured()
 
                 # go to next step
                 return await self.async_step_temp()
 
             except CannotConnectError:
                 _LOGGER.exception("Cannot connect to water heater system")
+                self._disconnect_conn()
                 errors[CONF_BASE] = "cannot_connect"
-            except Exception as e:
+            except AbortFlow:
+                self._disconnect_conn()
+                raise
+            except Exception:
+                self._disconnect_conn()
                 _LOGGER.exception("Config Flow generic error")
 
         # first call or error
@@ -153,15 +209,7 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.debug("[config_flow|rtu] values received: {}".format(user_input))
             # Second call; On memorise les données dans le dictionnaire
             self._user_inputs.update(user_input)
-            self._conn = Operations(mode="Modbus RTU",
-                                    timeout=self._user_inputs["Timeout"],
-                                    debug=self._user_inputs["Debug"],
-                                    port=self._user_inputs["Device"],
-                                    addr=self._user_inputs["Address"],
-                                    baudrate=int(self._user_inputs["Baudrate"]),
-                                    parity=self._user_inputs["Parity"][0],
-                                    stopbits=self._user_inputs["Stopbits"],
-                                    bytesize=self._user_inputs["Sizebyte"])
+            self._conn = self._create_conn()
             try:
                 await self._conn.async_connect()
                 if not self._conn.connected():
@@ -169,17 +217,23 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
                 #_LOGGER.debug("test communication with clivet system")
                 ret, _ = await self._conn.async_get_firmware_version()
                 if not ret:
-                    self._conn.disconnect()
+                    self._disconnect_conn()
                     raise CannotConnectError(reason="Communication error")
-                self._conn.disconnect()
+                self._disconnect_conn()
+                await self._set_unique_id_and_abort_if_configured()
 
                 # go to next step
                 return await self.async_step_temp()
 
             except CannotConnectError:
                 _LOGGER.exception("Cannot connect to water heater system")
+                self._disconnect_conn()
                 errors[CONF_BASE] = "cannot_connect"
-            except Exception as e:
+            except AbortFlow:
+                self._disconnect_conn()
+                raise
+            except Exception:
+                self._disconnect_conn()
                 _LOGGER.exception("Config Flow generic error")
 
         # first call or error
@@ -236,3 +290,80 @@ class KnownError(exceptions.HomeAssistantError):
 class CannotConnectError(KnownError):
     """ Error to indicate we cannot connect """
     error_name = "cannot_connect"
+
+class WaterHeaterOptionsFlow(OptionsFlow):
+    """Options flow to update runtime connection settings."""
+
+    def __init__(self, config_entry: ConfigEntry) -> None:
+        """Initialize options flow."""
+        self._config_entry = config_entry
+        self._conn: Operations | None = None
+
+    def _disconnect_conn(self) -> None:
+        """Disconnect the temporary Modbus client used during options flow."""
+        if self._conn and self._conn.connected():
+            self._conn.disconnect()
+        self._conn = None
+
+    def _disconnect_runtime_device(self) -> None:
+        """Disconnect the currently loaded runtime device before testing options."""
+        runtime_data = self.hass.data.get(DOMAIN, {})
+        device = runtime_data.get("device")
+        if device and device.connected():
+            device.disconnect()
+
+    async def _reload_runtime_device(self) -> None:
+        """Reload the config entry to restore the previous runtime connection."""
+        if self.hass.data.get(DOMAIN, {}).get("device"):
+            await self.hass.config_entries.async_reload(self._config_entry.entry_id)
+
+    async def async_step_init(self,
+                              user_input: dict | None = None) -> FlowResult:
+        """Manage Clivet options."""
+        if self._config_entry.data["Mode"] != "Modbus RTU":
+            return self.async_abort(reason="not_supported")
+
+        config = {
+            **self._config_entry.data,
+            **self._config_entry.options,
+        }
+        errors = {}
+        options_form = vol.Schema(
+            {
+                vol.Required("Device", default=config["Device"]): vol.Coerce(str),
+            }
+        )
+
+        if user_input:
+            updated_config = {**config, **user_input}
+            self._disconnect_runtime_device()
+            self._conn = _create_conn_from_config(updated_config)
+            try:
+                await self._conn.async_connect()
+                if not self._conn.connected():
+                    raise CannotConnectError(reason="Client Modbus RTU not connected")
+                ret, _ = await self._conn.async_get_firmware_version()
+                if not ret:
+                    raise CannotConnectError(reason="Communication error")
+                self._disconnect_conn()
+                return self.async_create_entry(
+                    title="",
+                    data={
+                        **self._config_entry.options,
+                        **user_input,
+                    },
+                )
+            except CannotConnectError:
+                _LOGGER.exception("Cannot connect to water heater system")
+                self._disconnect_conn()
+                await self._reload_runtime_device()
+                errors[CONF_BASE] = "cannot_connect"
+            except Exception:
+                self._disconnect_conn()
+                _LOGGER.exception("Options Flow generic error")
+                await self._reload_runtime_device()
+                errors[CONF_BASE] = "cannot_connect"
+
+        return self.async_show_form(step_id="init",
+                                    data_schema=options_form,
+                                    errors=errors)
