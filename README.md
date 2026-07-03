@@ -1,5 +1,7 @@
 # clivet-BMS-integration
 
+[Français](README_fr.md)
+
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
 [![License](https://img.shields.io/github/license/sinseman44/clivet-BMS-Integration?style=for-the-badge)](https://github.com/sinseman44/clivet-BMS-Integration/blob/main/LICENSE)
 [![Latest Release](https://img.shields.io/github/v/release/sinseman44/clivet-BMS-Integration?style=for-the-badge)](https://github.com/sinseman44/clivet-BMS-Integration/releases)
@@ -121,6 +123,7 @@ Depending on the choice made, the next step is the Modbus RTU configuration or t
 
 All serial fields are filled with default values defined by Clivet.<br />
 Adapt the fields according to your own configuration.<br />
+The update interval controls how often Home Assistant polls the Modbus registers. The default value is 30 seconds.
 
 ![HA_rtu_config](png/config_rtu.png)
 
@@ -131,8 +134,19 @@ Adapt the fields according to your own configuration.<br />
 
 All fields are filled with default values.<br />
 Adapt the fields according to your own configuration.<br />
+The update interval controls how often Home Assistant polls the Modbus registers. The default value is 30 seconds.
 
 ![HA_tcp_config](png/config_tcp.png)
+
+## Options flow
+
+After the integration has been configured, the Home Assistant options flow can be used to update runtime settings without recreating the integration entry.
+
+Available options:
+- Update interval, in seconds, for Modbus polling.
+- RS485 Modbus communication device path, for Modbus RTU entries only.
+
+When options are saved, Home Assistant reloads the integration entry so the new settings are applied.
 
 ## Calculation of the current temperature 
 
