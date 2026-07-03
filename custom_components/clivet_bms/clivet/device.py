@@ -543,7 +543,7 @@ class WaterHeater:
     @property
     def temp_tx(self) -> float:
         """ return display temperature """
-        return self._temp_th
+        return self._temp_tx
 
     @property
     def comp_current(self) -> int:

@@ -247,7 +247,7 @@ class Operations:
         _cmd_values['T5L'] = self.__transform_unit(_cmd_values['unit'], _regs[2])
         _cmd_values['T3'] = self.__transform_unit(_cmd_values['unit'], _regs[3])
         _cmd_values['T4'] = self.__transform_unit(_cmd_values['unit'], _regs[4])
-        _cmd_values['TP'] = self.__transform_unit(_cmd_values['unit'], _regs[5])
+        _cmd_values['TP'] = _regs[5]
         _cmd_values['TH'] = self.__transform_unit(_cmd_values['unit'], _regs[6])
         _cmd_values['PMV'] = _regs[7]
         _cmd_values['comp_current'] = _regs[8]
@@ -526,10 +526,11 @@ class Operations:
             return ret, temps
         
         for idx, reg in enumerate(regs):
-            if unit == const.UnitMode.CELCIUS:
+            key = list(temps.keys())[idx]
+            if key != 'TP' and unit == const.UnitMode.CELCIUS:
                 reg = (reg - 30) / 2
             _LOGGER.debug("[GET TEMP] reg[{}]: {}".format(idx, reg))
-            temps[list(temps.keys())[idx]] = reg
+            temps[key] = reg
         return ret, temps
 
     async def async_get_t5u_temp(self,
@@ -636,10 +637,6 @@ class Operations:
             _LOGGER.error('Error get Tp exhaust gas temperature')
             reg = 0
             return ret, reg
-        
-        if unit == const.UnitMode.CELCIUS:
-            # if unit is Celcius, send value = actual value * 2 + 30
-            reg = (reg - 30) / 2
 
         return ret, reg
 
