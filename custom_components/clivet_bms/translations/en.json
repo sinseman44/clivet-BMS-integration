@@ -22,6 +22,7 @@
                     "Parity": "Parity",
                     "Stopbits": "Number of stop bits",
                     "Timeout": "Waiting time",
+                    "Update_interval": "Update interval (seconds)",
                     "Debug": "Debug"
                 }
             },
@@ -37,6 +38,7 @@
                     "Reconnect_delay_min": "Minimum reconnection time",
                     "Reconnect_delay_max": "Maximum reconnection time",
                     "Timeout": "Waiting time",
+                    "Update_interval": "Update interval (seconds)",
                     "Debug": "Debug"
                 }
             },
@@ -50,6 +52,9 @@
         },
         "error": {
             "cannot_connect": "Unable to connect to the Clivet system"
+        },
+        "abort": {
+            "already_configured": "This Clivet controller is already configured"
         }
     },
     "entity": {
@@ -74,6 +79,9 @@
             },
             "tx_temp": {
                 "name": "Display temperature"
+            },
+            "remaining_hot_water": {
+                "name": "Remaining hot water"
             },
             "comp_time": {
                 "name": "Compressor running time"
@@ -145,6 +153,24 @@
             "modbus_debug": {
                 "name": "Debug Modbus"
             }
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Clivet BMS options",
+                "description": "Update the integration options.",
+                "data": {
+                    "Device": "RS485 Modbus communication device",
+                    "Update_interval": "Update interval (seconds)"
+                }
+            }
+        },
+        "error": {
+            "cannot_connect": "Unable to connect to the Clivet system"
+        },
+        "abort": {
+            "not_supported": "Options are only available for Modbus RTU entries"
         }
     }
 }

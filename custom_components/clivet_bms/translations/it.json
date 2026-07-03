@@ -22,6 +22,7 @@
                     "Parity": "Parità",
                     "Stopbits": "Numero di bit di stop",
                     "Timeout": "Timeout",
+                    "Update_interval": "Intervallo di aggiornamento (secondi)",
                     "Debug": "Debug"
                 }
             },
@@ -37,6 +38,7 @@
                     "Reconnect_delay_min": "Tempo minimo di riconnessione",
                     "Reconnect_delay_max": "Tempo massimo di riconnessione",
                     "Timeout": "Timeout",
+                    "Update_interval": "Intervallo di aggiornamento (secondi)",
                     "Debug": "Debug"
                 }
             },
@@ -50,6 +52,9 @@
         },
         "error": {
             "cannot_connect": "Impossibile connettersi al sistema Clivet"
+        },
+        "abort": {
+            "already_configured": "Questo controller Clivet è già configurato"
         }
     },
     "entity": {
@@ -74,6 +79,9 @@
             },
             "tx_temp": {
                 "name": "Visualizza la temperatura"
+            },
+            "remaining_hot_water": {
+                "name": "Acqua calda rimanente"
             },
             "comp_time": {
                 "name": "Tempo di esecuzione del compressore"
@@ -145,6 +153,24 @@
             "modbus_debug": {
                 "name": "Debug Modbus"
             }
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Opzioni Clivet BMS",
+                "description": "Aggiorna le opzioni dell'integrazione.",
+                "data": {
+                    "Device": "Dispositivo di comunicazione RS485 Modbus",
+                    "Update_interval": "Intervallo di aggiornamento (secondi)"
+                }
+            }
+        },
+        "error": {
+            "cannot_connect": "Impossibile connettersi al sistema Clivet"
+        },
+        "abort": {
+            "not_supported": "Le opzioni sono disponibili solo per le voci Modbus RTU"
         }
     }
 }

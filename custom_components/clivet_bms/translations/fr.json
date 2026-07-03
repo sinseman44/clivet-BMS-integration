@@ -22,6 +22,7 @@
                     "Parity": "Parité",
                     "Stopbits": "Nombre de bits de stop",
                     "Timeout": "Délai d'attente",
+                    "Update_interval": "Intervalle de mise à jour (secondes)",
                     "Debug": "Deboggage"
                 }
             },
@@ -37,6 +38,7 @@
                     "Reconnect_delay_min": "Temps minimum de reconnexion",
                     "Reconnect_delay_max": "Temps maximum de reconnexion",
                     "Timeout": "Délai d'attente",
+                    "Update_interval": "Intervalle de mise à jour (secondes)",
                     "Debug": "Deboggage"
                 }
             },
@@ -50,6 +52,9 @@
         },
         "error": {
             "cannot_connect": "Impossible de se connecter au système Clivet"
+        },
+        "abort": {
+            "already_configured": "Ce contrôleur Clivet est déjà configuré"
         }
     },
     "entity": {
@@ -74,6 +79,9 @@
             },
             "tx_temp": {
                 "name": "Température d'affichage"
+            },
+            "remaining_hot_water": {
+                "name": "Eau chaude restante"
             },
             "comp_time": {
                 "name": "Temps de fonctionnement du compresseur"
@@ -145,6 +153,24 @@
             "modbus_debug": {
                 "name": "Debug Modbus"
             }
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Options Clivet BMS",
+                "description": "Mettre à jour les options de l'intégration.",
+                "data": {
+                    "Device": "Appareil de communication RS485 Modbus",
+                    "Update_interval": "Intervalle de mise à jour (secondes)"
+                }
+            }
+        },
+        "error": {
+            "cannot_connect": "Impossible de se connecter au système Clivet"
+        },
+        "abort": {
+            "not_supported": "Les options sont disponibles uniquement pour les entrées Modbus RTU"
         }
     }
 }

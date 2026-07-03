@@ -1,4 +1,4 @@
-""" consts for clivet BMS """
+"""Home Assistant constants and translation maps for the Clivet integration."""
 
 from datetime import timedelta
 
@@ -46,6 +46,7 @@ PLATFORMS: list[Platform] = [Platform.WATER_HEATER,
 
 CONF_NAME = "clivet-BMS-Integration"
 CONF_DEVICE_ID = "device_id"
+DEFAULT_UPDATE_INTERVAL = 30
 
 DEVICE_MANUFACTURER = "clivet"
 

@@ -1,5 +1,7 @@
 # clivet-BMS-integration
 
+[Français](README_fr.md)
+
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
 [![License](https://img.shields.io/github/license/sinseman44/clivet-BMS-Integration?style=for-the-badge)](https://github.com/sinseman44/clivet-BMS-Integration/blob/main/LICENSE)
 [![Latest Release](https://img.shields.io/github/v/release/sinseman44/clivet-BMS-Integration?style=for-the-badge)](https://github.com/sinseman44/clivet-BMS-Integration/releases)
@@ -121,6 +123,7 @@ Depending on the choice made, the next step is the Modbus RTU configuration or t
 
 All serial fields are filled with default values defined by Clivet.<br />
 Adapt the fields according to your own configuration.<br />
+The update interval controls how often Home Assistant polls the Modbus registers. The default value is 30 seconds.
 
 ![HA_rtu_config](png/config_rtu.png)
 
@@ -131,8 +134,19 @@ Adapt the fields according to your own configuration.<br />
 
 All fields are filled with default values.<br />
 Adapt the fields according to your own configuration.<br />
+The update interval controls how often Home Assistant polls the Modbus registers. The default value is 30 seconds.
 
 ![HA_tcp_config](png/config_tcp.png)
+
+## Options flow
+
+After the integration has been configured, the Home Assistant options flow can be used to update runtime settings without recreating the integration entry.
+
+Available options:
+- Update interval, in seconds, for Modbus polling.
+- RS485 Modbus communication device path, for Modbus RTU entries only.
+
+When options are saved, Home Assistant reloads the integration entry so the new settings are applied.
 
 ## Calculation of the current temperature 
 
@@ -178,6 +192,7 @@ The following attributes are available for `sensor` platform entities:
 - Display temperature (Current temperature set in the unit display)
 - Electric Heater (On/Off)
 - Outdoor ambient temperature
+- Remaining hot water (segment 0-4)
 - Suction temperature
 - Water temperature in lower tank position
 - Water temperature in upper tank position
@@ -208,8 +223,7 @@ The following attributes are available for diagnostic `sensor` platform entities
 The following parameters can be controlled for the `switch` platform entities:
 - Disinfect Mode
 - Remoter Mode
-- Smart Grid
-- Solar Signal EVU
+- Solar Signal EVU, used to declare photovoltaic surplus availability
 - Unit (°C or °F)
 
 ### Smart Grid management
@@ -218,6 +232,10 @@ The unit is Smart Grid Ready certified and is equipped with logic for connection
 The connection is optional, the function can be activated by the keypad and is linked to the ON/OFF SG input, which receives a status signal from the electrical grid. 
 The function is enabled by default, it does not require any keypad configuration and is linked to the ON/OFF EVU input, which receives a signal from the energy meter indicating when there is an overproduction of free energy for the unit. 
 The unit is also configured for self-consumption of the overproduced energy thanks to a photovoltaic system, used to store thermal energy free of charge in the DHW water heater
+
+This integration exposes EVU as the Home Assistant switch for photovoltaic surplus management. When EVU is changed from Home Assistant, the integration keeps SG forced to OFF and sets the technical solar signal bit to `PANEL_CAN_WORK`. This keeps the exposed behavior focused on the two useful user states:
+- EVU OFF: default unit behavior.
+- EVU ON: photovoltaic surplus available, forcing the economical surplus mode described below.
 
 | Energy Cost     |  SG   | EVU      | Work    |
 |---              |:-:    |:-:       |---      |

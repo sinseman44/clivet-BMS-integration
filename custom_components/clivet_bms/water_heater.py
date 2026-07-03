@@ -1,4 +1,4 @@
-""" for Water Heater integration. """
+"""Water heater platform for the Clivet integration."""
 # https://github.com/home-assistant/core/tree/master/homeassistant/components/water_heater
 
 from __future__ import annotations
@@ -58,6 +58,7 @@ from .clivet.const import (
     MAX_VAC_C_TEMP,
     MIN_VAC_F_TEMP,
     MAX_VAC_F_TEMP,
+    UnitMode,
     OperatingMode,
     PowerState,
 )
@@ -68,7 +69,13 @@ async def async_setup_entry(hass: HomeAssistant,
                             entry: ConfigEntry,
                             async_add_entities: AddEntitiesCallback
                             ) -> None:
-    """Setup switch entries"""
+    """Set up the Clivet water heater entity.
+
+    Args:
+        hass: Home Assistant runtime instance.
+        entry: Config entry that owns the platform setup.
+        async_add_entities: Callback used to register platform entities.
+    """
 
     entities = []
     coordinator = hass.data[DOMAIN]["coordinator"]
@@ -78,7 +85,7 @@ async def async_setup_entry(hass: HomeAssistant,
     async_add_entities(entities)
 
 class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
-    """ Reperesentation of a water heater entity """
+    """Represent the Clivet appliance as a Home Assistant water heater."""
     # pylint: disable = too-many-instance-attributes
 
     _attr_current_operation: str | None = None
@@ -103,7 +110,12 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
                 coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
                 device: WaterHeater, # pylint: disable=unused-argument
                 ) -> None:
-        """ Class constructor """
+        """Initialize the water heater entity.
+
+        Args:
+            coordinator: Shared coordinator that publishes Modbus state updates.
+            device: Clivet water heater client used for commands and metadata.
+        """
         super().__init__(coordinator)
         self._device = device
         self._attr_name = f"{self._device.name}"
@@ -113,12 +125,45 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
         self._attr_target_temperature = self._device.target_temp
         if self._device.operation_mode == OperatingMode.VACATION:
             self._attr_is_away_mode_on = True
+        self._update_temperature_unit(self._device.unit_mode)
         self._attr_current_operation = OPE_TRANSLATION[int(self._device.operation_mode)]
+
+    def _update_temperature_unit(self, unit_mode: UnitMode) -> None:
+        """Update Home Assistant temperature unit and allowed setpoint range.
+
+        Args:
+            unit_mode: Unit reported by the controller's command register.
+        """
+        if unit_mode == UnitMode.FAHRENHEIT:
+            self._attr_temperature_unit = UnitOfTemperature.FAHRENHEIT
+            if self._attr_is_away_mode_on:
+                self._attr_max_temp = MAX_VAC_F_TEMP
+                self._attr_min_temp = MIN_VAC_F_TEMP
+            else:
+                self._attr_max_temp = MAX_F_TEMP
+                self._attr_min_temp = MIN_F_TEMP
+            self._attr_target_temperature_high = self._attr_max_temp
+            self._attr_target_temperature_low = self._attr_min_temp
+            return
+
+        self._attr_temperature_unit = UnitOfTemperature.CELSIUS
+        if self._attr_is_away_mode_on:
+            self._attr_max_temp = MAX_VAC_C_TEMP
+            self._attr_min_temp = MIN_VAC_C_TEMP
+        else:
+            self._attr_max_temp = MAX_C_TEMP
+            self._attr_min_temp = MIN_C_TEMP
+        self._attr_target_temperature_high = self._attr_max_temp
+        self._attr_target_temperature_low = self._attr_min_temp
 
     async def async_set_temperature(self,
                                     **kwargs,
                                     ) -> None:
-        """ Set new target temperature """
+        """Set a new target water temperature.
+
+        Args:
+            **kwargs: Home Assistant service data; expects `temperature`.
+        """
         _LOGGER.debug("[Water Heater] set target temp - kwargs: {}".format(kwargs))
         if "temperature" in kwargs:
             _target_temp = kwargs.get("temperature")
@@ -132,7 +177,11 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
     async def async_turn_on(self, 
                              **kwargs: Any
                             ) -> None:
-        """ Turn the entity on """
+        """Turn the water heater on.
+
+        Args:
+            **kwargs: Home Assistant service data, currently unused.
+        """
         _LOGGER.debug("[Water Heater] turn on - kwargs: {}".format(kwargs))
         _ret = await self._device.async_set_on()
         if not _ret:
@@ -143,7 +192,11 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
     async def async_turn_off(self, 
                              **kwargs: Any,
                             ) -> None:
-        """ Turn the entity off """
+        """Turn the water heater off.
+
+        Args:
+            **kwargs: Home Assistant service data, currently unused.
+        """
         _LOGGER.debug("[Water Heater] turn off - kwargs: {}".format(kwargs))
         ret = await self._device.async_set_off()
         if not ret:
@@ -154,7 +207,12 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
     async def async_set_operation_mode(self,
                                         operation_mode: str,
                                         ) -> None:
-        """ Set new target operation mode. """
+        """Set a new operating mode.
+
+        Args:
+            operation_mode: Home Assistant operation mode label selected by the
+                user.
+        """
         for k,v in OPE_TRANSLATION.items():
             if v == operation_mode:
                 opt = k
@@ -166,50 +224,59 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
         elif OperatingMode(opt) != OperatingMode.VACATION:
             # turn off away mode if a new setting is done
             self._attr_is_away_mode_on = False
-            self._attr_max_temp = MAX_C_TEMP
-            self._attr_min_temp = MIN_C_TEMP
+            self._update_temperature_unit(self._device.unit_mode)
         await self.coordinator.async_request_refresh()
 
     async def async_turn_away_mode_on(self) -> None:
-        """ Turn away (vacation) mode on. """
+        """Enable away mode by switching the controller to vacation mode."""
         _LOGGER.debug("[Water Heater] Turn away (vacation) mode on")
         _ret = await self._device.async_set_setting_mode(mode = OperatingMode.VACATION)
         if not _ret:
             _LOGGER.exception("Error setting operating mode: vacation ON")
         self._attr_is_away_mode_on = True
-        self._attr_max_temp = MAX_VAC_C_TEMP
-        self._attr_min_temp = MIN_VAC_C_TEMP
+        self._update_temperature_unit(self._device.unit_mode)
         await self.coordinator.async_request_refresh()
 
     async def async_turn_away_mode_off(self) -> None:
-        """ Turn away (vacation) mode off. """
+        """Disable away mode by restoring hybrid mode."""
         _LOGGER.debug("[Water Heater] Turn away (vacation) mode off")
         _ret = await self._device.async_set_setting_mode(mode = OperatingMode.HYBRID)
         if not _ret:
             _LOGGER.exception("Error setting operating mode: vacation OFF")
         self._attr_is_away_mode_on = False
-        self._attr_max_temp = MAX_C_TEMP
-        self._attr_min_temp = MIN_C_TEMP
+        self._update_temperature_unit(self._device.unit_mode)
         await self.coordinator.async_request_refresh()
 
     @property
     def target_temperature(self) -> int:
-        """ Return the temperature we try to reach. """
+        """Return the configured target temperature.
+
+        Returns:
+            Target setpoint reported by the Clivet controller.
+        """
         return self._device.target_temp
 
     @property
     def min_temp(self):
-        """ Return the minimum temperature. """
+        """Return the minimum allowed target temperature.
+
+        Returns:
+            Lower setpoint bound reported by the Clivet controller.
+        """
         return self._device.min_temp_ts
 
     @property
     def max_temp(self):
-        """ Return the maximum temperature. """
+        """Return the maximum allowed target temperature.
+
+        Returns:
+            Upper setpoint bound reported by the Clivet controller.
+        """
         return self._device.max_temp_ts
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """ Handle updated data from the coordinator """
+        """Apply coordinator data to the water heater entity state."""
         if 'cur_temp' and 'target_temp' and 'ope' and 'power' in self.coordinator.data.keys():
             _LOGGER.debug("[Water Heater] (UPDATE) temp: {} - target: {} - ope mode: {} - power: {}".format(
                 self.coordinator.data['cur_temp'],
@@ -224,7 +291,10 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
                 self._attr_is_away_mode_on = True
                 self._attr_current_operation = "Vacation"
             else:
+                self._attr_is_away_mode_on = False
                 self._attr_current_operation = OPE_TRANSLATION[int(self.coordinator.data['ope'])]
+            if 'unit' in self.coordinator.data.keys():
+                self._update_temperature_unit(self.coordinator.data['unit'])
             # Power state
             if self.coordinator.data['power'] == PowerState.STATE_OFF:
                 self.__attr_state = STATE_OFF
