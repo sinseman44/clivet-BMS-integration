@@ -47,6 +47,17 @@ from .clivet.const import (
 _LOGGER = logging.getLogger(__name__)
 MIN_TIME_BETWEEN_UPDATES = timedelta(seconds=30)
 
+def _temperature_unit(unit_mode: UnitMode) -> str:
+    """Return the Home Assistant temperature unit for a Clivet unit mode."""
+    if unit_mode == UnitMode.FAHRENHEIT:
+        return UnitOfTemperature.FAHRENHEIT
+    return UnitOfTemperature.CELSIUS
+
+def _update_temperature_unit(entity: SensorEntity, data: dict) -> None:
+    """Update a temperature sensor unit from coordinator data."""
+    if 'unit' in data:
+        entity._attr_native_unit_of_measurement = _temperature_unit(data['unit'])
+
 async def async_setup_entry(hass: HomeAssistant,
                             entry: ConfigEntry,
                             async_add_entities: AddEntitiesCallback):
@@ -165,10 +176,7 @@ class DiagT5USensor(CoordinatorEntity, SensorEntity):
         self._attr_device_info = self._device.device_info
         self._attr_unique_id = f"{DOMAIN}-{self._device.name}-water-temp-upper-sensor"
         self._attr_native_value = "{}".format(self._device.temp_t5u)
-        if self._device.unit_mode == UnitMode.CELCIUS:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-        elif self._device.unit_mode == UnitMode.FAHRENHEIT:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.FAHRENHEIT
+        self._attr_native_unit_of_measurement = _temperature_unit(self._device.unit_mode)
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -184,6 +192,7 @@ class DiagT5USensor(CoordinatorEntity, SensorEntity):
         """ Handle updated data from the coordinator """
         if 'T5U' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] T5U:{}".format(self.coordinator.data['T5U']))
+            _update_temperature_unit(self, self.coordinator.data)
             self._attr_native_value = "{}".format(self.coordinator.data['T5U'])
         else:
             _LOGGER.exception('[UPDATE] error updating T5U value')
@@ -208,10 +217,7 @@ class DiagT5LSensor(CoordinatorEntity, SensorEntity):
         self._attr_device_info = self._device.device_info
         self._attr_unique_id = f"{DOMAIN}-{self._device.name}-water-temp-lower-sensor"
         self._attr_native_value = "{}".format(self._device.temp_t5l)
-        if self._device.unit_mode == UnitMode.CELCIUS:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-        elif self._device.unit_mode == UnitMode.FAHRENHEIT:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.FAHRENHEIT
+        self._attr_native_unit_of_measurement = _temperature_unit(self._device.unit_mode)
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -227,6 +233,7 @@ class DiagT5LSensor(CoordinatorEntity, SensorEntity):
         """ Handle updated data from the coordinator """
         if 'T5L' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] T5L:{}".format(self.coordinator.data['T5L']))
+            _update_temperature_unit(self, self.coordinator.data)
             self._attr_native_value = "{}".format(self.coordinator.data['T5L'])
         else:
             _LOGGER.exception('[UPDATE] error updating T5L value')
@@ -251,10 +258,7 @@ class DiagT3Sensor(CoordinatorEntity, SensorEntity):
         self._attr_device_info = self._device.device_info
         self._attr_unique_id = f"{DOMAIN}-{self._device.name}-condenser-temp-sensor"
         self._attr_native_value = "{}".format(self._device.temp_t3)
-        if self._device.unit_mode == UnitMode.CELCIUS:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-        elif self._device.unit_mode == UnitMode.FAHRENHEIT:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.FAHRENHEIT
+        self._attr_native_unit_of_measurement = _temperature_unit(self._device.unit_mode)
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -270,6 +274,7 @@ class DiagT3Sensor(CoordinatorEntity, SensorEntity):
         """ Handle updated data from the coordinator """
         if 'T3' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] T3:{}".format(self.coordinator.data['T3']))
+            _update_temperature_unit(self, self.coordinator.data)
             self._attr_native_value = "{}".format(self.coordinator.data['T3'])
         else:
             _LOGGER.exception('[UPDATE] error updating T3 value')
@@ -294,10 +299,7 @@ class DiagT4Sensor(CoordinatorEntity, SensorEntity):
         self._attr_device_info = self._device.device_info
         self._attr_unique_id = f"{DOMAIN}-{self._device.name}-outdoor-ambient-temp-sensor"
         self._attr_native_value = "{}".format(self._device.temp_t4)
-        if self._device.unit_mode == UnitMode.CELCIUS:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-        elif self._device.unit_mode == UnitMode.FAHRENHEIT:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.FAHRENHEIT
+        self._attr_native_unit_of_measurement = _temperature_unit(self._device.unit_mode)
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -313,6 +315,7 @@ class DiagT4Sensor(CoordinatorEntity, SensorEntity):
         """ Handle updated data from the coordinator """
         if 'T4' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] T4:{}".format(self.coordinator.data['T4']))
+            _update_temperature_unit(self, self.coordinator.data)
             self._attr_native_value = "{}".format(self.coordinator.data['T4'])
         else:
             _LOGGER.exception('[UPDATE] error updating T4 value')
@@ -337,10 +340,7 @@ class DiagTPSensor(CoordinatorEntity, SensorEntity):
         self._attr_device_info = self._device.device_info
         self._attr_unique_id = f"{DOMAIN}-{self._device.name}-compressor-exhaust-temp-sensor"
         self._attr_native_value = "{}".format(self._device.temp_tp)
-        if self._device.unit_mode == UnitMode.CELCIUS:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-        elif self._device.unit_mode == UnitMode.FAHRENHEIT:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.FAHRENHEIT
+        self._attr_native_unit_of_measurement = _temperature_unit(self._device.unit_mode)
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -356,6 +356,7 @@ class DiagTPSensor(CoordinatorEntity, SensorEntity):
         """ Handle updated data from the coordinator """
         if 'TP' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] TP:{}".format(self.coordinator.data['TP']))
+            _update_temperature_unit(self, self.coordinator.data)
             self._attr_native_value = "{}".format(self.coordinator.data['TP'])
         else:
             _LOGGER.exception('[UPDATE] error updating TP value')
@@ -380,10 +381,7 @@ class DiagTHSensor(CoordinatorEntity, SensorEntity):
         self._attr_device_info = self._device.device_info
         self._attr_unique_id = f"{DOMAIN}-{self._device.name}-suction-temp-sensor"
         self._attr_native_value = "{}".format(self._device.temp_th)
-        if self._device.unit_mode == UnitMode.CELCIUS:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-        elif self._device.unit_mode == UnitMode.FAHRENHEIT:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.FAHRENHEIT
+        self._attr_native_unit_of_measurement = _temperature_unit(self._device.unit_mode)
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -399,6 +397,7 @@ class DiagTHSensor(CoordinatorEntity, SensorEntity):
         """ Handle updated data from the coordinator """
         if 'TH' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] TH:{}".format(self.coordinator.data['TH']))
+            _update_temperature_unit(self, self.coordinator.data)
             self._attr_native_value = "{}".format(self.coordinator.data['TH'])
         else:
             _LOGGER.exception('[UPDATE] error updating TH value')
@@ -423,10 +422,7 @@ class DiagTXSensor(CoordinatorEntity, SensorEntity):
         self._attr_device_info = self._device.device_info
         self._attr_unique_id = f"{DOMAIN}-{self._device.name}-display-temp-sensor"
         self._attr_native_value = "{}".format(self._device.temp_tx)
-        if self._device.unit_mode == UnitMode.CELCIUS:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-        elif self._device.unit_mode == UnitMode.FAHRENHEIT:
-            self._attr_native_unit_of_measurement = UnitOfTemperature.FAHRENHEIT
+        self._attr_native_unit_of_measurement = _temperature_unit(self._device.unit_mode)
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -442,6 +438,7 @@ class DiagTXSensor(CoordinatorEntity, SensorEntity):
         """ Handle updated data from the coordinator """
         if 'TX' in self.coordinator.data.keys():
             _LOGGER.debug("[UPDATE] TX:{}".format(self.coordinator.data['TX']))
+            _update_temperature_unit(self, self.coordinator.data)
             self._attr_native_value = "{}".format(self.coordinator.data['TX'])
         else:
             _LOGGER.exception('[UPDATE] error updating TX value')

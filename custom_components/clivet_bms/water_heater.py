@@ -58,6 +58,7 @@ from .clivet.const import (
     MAX_VAC_C_TEMP,
     MIN_VAC_F_TEMP,
     MAX_VAC_F_TEMP,
+    UnitMode,
     OperatingMode,
     PowerState,
 )
@@ -113,7 +114,32 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
         self._attr_target_temperature = self._device.target_temp
         if self._device.operation_mode == OperatingMode.VACATION:
             self._attr_is_away_mode_on = True
+        self._update_temperature_unit(self._device.unit_mode)
         self._attr_current_operation = OPE_TRANSLATION[int(self._device.operation_mode)]
+
+    def _update_temperature_unit(self, unit_mode: UnitMode) -> None:
+        """Update temperature unit and supported ranges."""
+        if unit_mode == UnitMode.FAHRENHEIT:
+            self._attr_temperature_unit = UnitOfTemperature.FAHRENHEIT
+            if self._attr_is_away_mode_on:
+                self._attr_max_temp = MAX_VAC_F_TEMP
+                self._attr_min_temp = MIN_VAC_F_TEMP
+            else:
+                self._attr_max_temp = MAX_F_TEMP
+                self._attr_min_temp = MIN_F_TEMP
+            self._attr_target_temperature_high = self._attr_max_temp
+            self._attr_target_temperature_low = self._attr_min_temp
+            return
+
+        self._attr_temperature_unit = UnitOfTemperature.CELSIUS
+        if self._attr_is_away_mode_on:
+            self._attr_max_temp = MAX_VAC_C_TEMP
+            self._attr_min_temp = MIN_VAC_C_TEMP
+        else:
+            self._attr_max_temp = MAX_C_TEMP
+            self._attr_min_temp = MIN_C_TEMP
+        self._attr_target_temperature_high = self._attr_max_temp
+        self._attr_target_temperature_low = self._attr_min_temp
 
     async def async_set_temperature(self,
                                     **kwargs,
@@ -166,8 +192,7 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
         elif OperatingMode(opt) != OperatingMode.VACATION:
             # turn off away mode if a new setting is done
             self._attr_is_away_mode_on = False
-            self._attr_max_temp = MAX_C_TEMP
-            self._attr_min_temp = MIN_C_TEMP
+            self._update_temperature_unit(self._device.unit_mode)
         await self.coordinator.async_request_refresh()
 
     async def async_turn_away_mode_on(self) -> None:
@@ -177,8 +202,7 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
         if not _ret:
             _LOGGER.exception("Error setting operating mode: vacation ON")
         self._attr_is_away_mode_on = True
-        self._attr_max_temp = MAX_VAC_C_TEMP
-        self._attr_min_temp = MIN_VAC_C_TEMP
+        self._update_temperature_unit(self._device.unit_mode)
         await self.coordinator.async_request_refresh()
 
     async def async_turn_away_mode_off(self) -> None:
@@ -188,8 +212,7 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
         if not _ret:
             _LOGGER.exception("Error setting operating mode: vacation OFF")
         self._attr_is_away_mode_on = False
-        self._attr_max_temp = MAX_C_TEMP
-        self._attr_min_temp = MIN_C_TEMP
+        self._update_temperature_unit(self._device.unit_mode)
         await self.coordinator.async_request_refresh()
 
     @property
@@ -224,7 +247,10 @@ class ClivetWaterHeaterEntity(CoordinatorEntity, WaterHeaterEntity):
                 self._attr_is_away_mode_on = True
                 self._attr_current_operation = "Vacation"
             else:
+                self._attr_is_away_mode_on = False
                 self._attr_current_operation = OPE_TRANSLATION[int(self.coordinator.data['ope'])]
+            if 'unit' in self.coordinator.data.keys():
+                self._update_temperature_unit(self.coordinator.data['unit'])
             # Power state
             if self.coordinator.data['power'] == PowerState.STATE_OFF:
                 self.__attr_state = STATE_OFF
