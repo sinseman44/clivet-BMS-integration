@@ -9,7 +9,10 @@
     "integration_type": "device",
     "iot_class": "local_polling",
     "quality_scale": "silver",
-    "loggers": ["clivet"],
+    "loggers": [
+        "custom_components.clivet_bms",
+        "pymodbus"
+    ],
     "requirements": [
         "pyserial==3.5"
     ],

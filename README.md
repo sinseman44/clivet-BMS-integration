@@ -233,7 +233,7 @@ The connection is optional, the function can be activated by the keypad and is l
 The function is enabled by default, it does not require any keypad configuration and is linked to the ON/OFF EVU input, which receives a signal from the energy meter indicating when there is an overproduction of free energy for the unit. 
 The unit is also configured for self-consumption of the overproduced energy thanks to a photovoltaic system, used to store thermal energy free of charge in the DHW water heater
 
-This integration exposes EVU as the Home Assistant switch for photovoltaic surplus management. When EVU is changed from Home Assistant, the integration keeps SG forced to OFF and sets the technical solar signal bit to `PANEL_CAN_WORK`. This keeps the exposed behavior focused on the two useful user states:
+This integration exposes EVU as the Home Assistant switch for photovoltaic surplus management. When EVU is changed from Home Assistant, the integration keeps SG forced to OFF and sets the technical solar signal bit to `PANEL_CANNOT_WORK` so the Modbus command bits drive the EVU/SG state instead of the physical solar inputs. This keeps the exposed behavior focused on the two useful user states:
 - EVU OFF: default unit behavior.
 - EVU ON: photovoltaic surplus available, forcing the economical surplus mode described below.
 
@@ -251,10 +251,21 @@ The operating mode will deactivate when 70°C is reached.
 
 # Debugging
 
-Whenever you write a bug report, it helps tremendously if you indicate sufficient debug logs directly (otherwise we will just ask for them and it will take longer). So please enable debug logs like this and include them in your issue:
+Home Assistant only shows warnings and errors in the Logs page by default. Normal Clivet Modbus polling logs are emitted at debug level, so they are visible only after debug logging is enabled for the integration.
+
+On Home Assistant OS or Supervised installations, Home Assistant may no longer duplicate logs to `/config/home-assistant.log` by default. If you need the file back, enable the Core duplicate log file option once from the Home Assistant CLI:
+
+```sh
+ha core options --duplicate-log-file=true
+ha core rebuild
+ha core restart
+```
+
+Whenever you write a bug report, it helps tremendously if you indicate sufficient debug logs directly (otherwise we will just ask for them and it will take longer). You can enable debug logs from the Home Assistant integration page, or configure the log levels manually like this:
 ```yaml
 logger:
   default: warning
   logs:
     custom_components.clivet_bms: debug
+    pymodbus: debug
 ```
