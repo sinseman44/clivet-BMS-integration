@@ -178,6 +178,7 @@ The following attributes are available for `sensor` platform entities:
 - Display temperature (Current temperature set in the unit display)
 - Electric Heater (On/Off)
 - Outdoor ambient temperature
+- Remaining hot water (segment 0-4)
 - Suction temperature
 - Water temperature in lower tank position
 - Water temperature in upper tank position

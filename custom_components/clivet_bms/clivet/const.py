@@ -105,6 +105,9 @@ class EVUCmd(Enum):
         return self.value
 
 class SolarSignal(Enum):
+    PANEL_CAN_WORK = 0
+    PANEL_CANNOT_WORK = 1
+    # Backward-compatible aliases kept for existing internal references.
     SOLAR_PANEL_ON = 0
     SOLAR_PANEL_OFF = 1
 
