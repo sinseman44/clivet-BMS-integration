@@ -22,6 +22,7 @@
                     "Parity": "Paridad",
                     "Stopbits": "Número de bits de parada",
                     "Timeout": "Tiempo de espera",
+                    "Update_interval": "Intervalo de actualización (segundos)",
                     "Debug": "Depuración"
                 }
             },
@@ -37,6 +38,7 @@
                     "Reconnect_delay_min": "Tiempo mínimo de reconexión",
                     "Reconnect_delay_max": "Tiempo máximo de reconexión",
                     "Timeout": "Tiempo de espera",
+                    "Update_interval": "Intervalo de actualización (segundos)",
                     "Debug": "Depuración"
                 }
             },
@@ -157,9 +159,10 @@
         "step": {
             "init": {
                 "title": "Opciones de Clivet BMS",
-                "description": "Actualizar el dispositivo de comunicación Modbus RTU.",
+                "description": "Actualizar las opciones de la integración.",
                 "data": {
-                    "Device": "Dispositivo de comunicación Modbus RS485"
+                    "Device": "Dispositivo de comunicación Modbus RS485",
+                    "Update_interval": "Intervalo de actualización (segundos)"
                 }
             }
         },

@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 
 from .clivet.device import WaterHeater
 
-from .const import DOMAIN, PLATFORMS
+from .const import DEFAULT_UPDATE_INTERVAL, DOMAIN, PLATFORMS
 
 from .coordinator import WaterHeaterCoordinator
 
@@ -28,6 +28,7 @@ async def async_setup_entry(hass: HomeAssistant,
     timeout:int = config['Timeout']
     name:str = config['Name']
     choice:str = config['Choice']
+    update_interval:int = config.get('Update_interval', DEFAULT_UPDATE_INTERVAL)
     if config['Mode'] == 'Modbus RTU':
         port:str = config['Device']
         addr:int = config['Address']
@@ -79,7 +80,7 @@ async def async_setup_entry(hass: HomeAssistant,
             _LOGGER.error("Something went wrong when updating datas ...")
             return False
         hass.data[DOMAIN]['device'] = device
-        coordinator = WaterHeaterCoordinator(hass, device)
+        coordinator = WaterHeaterCoordinator(hass, device, update_interval)
         hass.data[DOMAIN]['coordinator'] = coordinator
     except Exception as e:
         _LOGGER.exception("Something went wrong ... {}".format(e))

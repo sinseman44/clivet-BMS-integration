@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow, FlowResult
 from homeassistant.const import CONF_BASE
-from .const import DOMAIN, CONF_NAME
+from .const import DEFAULT_UPDATE_INTERVAL, DOMAIN, CONF_NAME
 
 from .clivet.operations import Operations
 from .clivet.const import (
@@ -27,6 +27,8 @@ from .clivet.const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+UPDATE_INTERVAL_VALIDATOR = vol.All(vol.Coerce(int), vol.Range(min=5, max=3600))
 
 def _create_conn_from_config(config: dict) -> Operations:
     """Create a temporary Modbus client from config flow data/options."""
@@ -145,6 +147,7 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Required("Reconnect_delay_min", default=DEFAULT_TCP_RECO_DELAY): vol.Coerce(float),
                 vol.Required("Reconnect_delay_max", default=DEFAULT_TCP_RECO_DELAY_MAX): vol.Coerce(float),
                 vol.Required("Timeout", default=5): vol.Coerce(int),
+                vol.Required("Update_interval", default=DEFAULT_UPDATE_INTERVAL): UPDATE_INTERVAL_VALIDATOR,
                 vol.Optional("Debug", default=False): cv.boolean
             }
         )
@@ -201,6 +204,7 @@ class WaterHeaterConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Required("Parity", default="NONE"): vol.In(["EVEN", "NONE"]),
                 vol.Required("Stopbits", default=DEFAULT_STOPBITS): vol.Coerce(int),
                 vol.Required("Timeout", default=5): vol.Coerce(int),
+                vol.Required("Update_interval", default=DEFAULT_UPDATE_INTERVAL): UPDATE_INTERVAL_VALIDATOR,
                 vol.Optional("Debug", default=False): cv.boolean
             }
         )
@@ -320,49 +324,60 @@ class WaterHeaterOptionsFlow(OptionsFlow):
     async def async_step_init(self,
                               user_input: dict | None = None) -> FlowResult:
         """Manage Clivet options."""
-        if self._config_entry.data["Mode"] != "Modbus RTU":
-            return self.async_abort(reason="not_supported")
-
         config = {
             **self._config_entry.data,
             **self._config_entry.options,
         }
         errors = {}
-        options_form = vol.Schema(
-            {
-                vol.Required("Device", default=config["Device"]): vol.Coerce(str),
-            }
-        )
+        options_fields = {
+            vol.Required(
+                "Update_interval",
+                default=config.get("Update_interval", DEFAULT_UPDATE_INTERVAL),
+            ): UPDATE_INTERVAL_VALIDATOR,
+        }
+        if config["Mode"] == "Modbus RTU":
+            options_fields[
+                vol.Required("Device", default=config["Device"])
+            ] = vol.Coerce(str)
+        options_form = vol.Schema(options_fields)
 
         if user_input:
             updated_config = {**config, **user_input}
-            self._disconnect_runtime_device()
-            self._conn = _create_conn_from_config(updated_config)
-            try:
-                await self._conn.async_connect()
-                if not self._conn.connected():
-                    raise CannotConnectError(reason="Client Modbus RTU not connected")
-                ret, _ = await self._conn.async_get_firmware_version()
-                if not ret:
-                    raise CannotConnectError(reason="Communication error")
-                self._disconnect_conn()
-                return self.async_create_entry(
-                    title="",
-                    data={
-                        **self._config_entry.options,
-                        **user_input,
-                    },
-                )
-            except CannotConnectError:
-                _LOGGER.exception("Cannot connect to water heater system")
-                self._disconnect_conn()
-                await self._reload_runtime_device()
-                errors[CONF_BASE] = "cannot_connect"
-            except Exception:
-                self._disconnect_conn()
-                _LOGGER.exception("Options Flow generic error")
-                await self._reload_runtime_device()
-                errors[CONF_BASE] = "cannot_connect"
+            if updated_config["Mode"] == "Modbus RTU":
+                self._disconnect_runtime_device()
+                self._conn = _create_conn_from_config(updated_config)
+                try:
+                    await self._conn.async_connect()
+                    if not self._conn.connected():
+                        raise CannotConnectError(reason="Client Modbus RTU not connected")
+                    ret, _ = await self._conn.async_get_firmware_version()
+                    if not ret:
+                        raise CannotConnectError(reason="Communication error")
+                    self._disconnect_conn()
+                except CannotConnectError:
+                    _LOGGER.exception("Cannot connect to water heater system")
+                    self._disconnect_conn()
+                    await self._reload_runtime_device()
+                    errors[CONF_BASE] = "cannot_connect"
+                    return self.async_show_form(step_id="init",
+                                                data_schema=options_form,
+                                                errors=errors)
+                except Exception:
+                    self._disconnect_conn()
+                    _LOGGER.exception("Options Flow generic error")
+                    await self._reload_runtime_device()
+                    errors[CONF_BASE] = "cannot_connect"
+                    return self.async_show_form(step_id="init",
+                                                data_schema=options_form,
+                                                errors=errors)
+
+            return self.async_create_entry(
+                title="",
+                data={
+                    **self._config_entry.options,
+                    **user_input,
+                },
+            )
 
         return self.async_show_form(step_id="init",
                                     data_schema=options_form,

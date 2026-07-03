@@ -23,6 +23,7 @@ class WaterHeaterCoordinator(DataUpdateCoordinator):
     def __init__(self,
                     hass: HomeAssistant, 
                     device: WaterHeater,
+                    update_interval: int,
                 ) -> None:
         """ Class constructor """
         self._device = device
@@ -33,7 +34,7 @@ class WaterHeaterCoordinator(DataUpdateCoordinator):
             name=DOMAIN,
             update_method=self._async_update_data,
             # Polling interval. Will only be polled if there are subscribers.
-            update_interval=timedelta(seconds=30),
+            update_interval=timedelta(seconds=update_interval),
         )
 
     async def _async_update_data(self) -> dict:
