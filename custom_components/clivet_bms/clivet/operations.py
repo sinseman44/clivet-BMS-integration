@@ -530,6 +530,7 @@ class Operations:
             return _ret
 
         # set new SG func
+        _cmd_dict['solar'] = const.SolarSignal.PANEL_CAN_WORK
         _cmd_dict['sg'] = state
         _ret = await self.__async_set_command_func(_cmd_dict)
         if not _ret:
@@ -556,6 +557,8 @@ class Operations:
             return _ret
 
         # set new EVU func
+        _cmd_dict['solar'] = const.SolarSignal.PANEL_CAN_WORK
+        _cmd_dict['sg'] = const.SGCmd.OFF
         _cmd_dict['evu'] = state
         _ret = await self.__async_set_command_func(_cmd_dict)
         if not _ret:

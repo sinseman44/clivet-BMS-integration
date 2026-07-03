@@ -123,7 +123,7 @@ class WaterHeater:
         self._remoter_signal = const.RemoterSignal.PANEL_CANNOT_WORK
         self._sg = const.SGCmd.OFF
         self._evu = const.EVUCmd.OFF
-        self._solar = const.SolarSignal.SOLAR_PANEL_OFF
+        self._solar = const.SolarSignal.PANEL_CAN_WORK
         self._operation_mode = const.OperatingMode.INVALID
         self._min_temp_ts: float = 0.0
         self._max_temp_ts: float = 0.0

@@ -223,8 +223,7 @@ The following attributes are available for diagnostic `sensor` platform entities
 The following parameters can be controlled for the `switch` platform entities:
 - Disinfect Mode
 - Remoter Mode
-- Smart Grid
-- Solar Signal EVU
+- Solar Signal EVU, used to declare photovoltaic surplus availability
 - Unit (°C or °F)
 
 ### Smart Grid management
@@ -233,6 +232,10 @@ The unit is Smart Grid Ready certified and is equipped with logic for connection
 The connection is optional, the function can be activated by the keypad and is linked to the ON/OFF SG input, which receives a status signal from the electrical grid. 
 The function is enabled by default, it does not require any keypad configuration and is linked to the ON/OFF EVU input, which receives a signal from the energy meter indicating when there is an overproduction of free energy for the unit. 
 The unit is also configured for self-consumption of the overproduced energy thanks to a photovoltaic system, used to store thermal energy free of charge in the DHW water heater
+
+This integration exposes EVU as the Home Assistant switch for photovoltaic surplus management. When EVU is changed from Home Assistant, the integration keeps SG forced to OFF and sets the technical solar signal bit to `PANEL_CAN_WORK`. This keeps the exposed behavior focused on the two useful user states:
+- EVU OFF: default unit behavior.
+- EVU ON: photovoltaic surplus available, forcing the economical surplus mode described below.
 
 | Energy Cost     |  SG   | EVU      | Work    |
 |---              |:-:    |:-:       |---      |

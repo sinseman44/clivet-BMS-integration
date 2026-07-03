@@ -25,7 +25,6 @@ from .const import (
     POWER_TRANSLATION,
     UNIT_TRANSLATION,
     DISINFECT_TRANSLATION,
-    SG_TRANSLATION,
     EVU_TRANSLATION,
     REMOTER_TRANSLATION,
 )
@@ -42,7 +41,6 @@ from .clivet.const import (
     PowerState,
     UnitMode,
     DisinfectFunc,
-    SGCmd,
     EVUCmd,
     RemoterMode,
 )
@@ -68,7 +66,6 @@ async def async_setup_entry(hass: HomeAssistant,
         SystemStateSwitch(coordinator, device),
         UnitSwitch(coordinator, device),
         DisinfectSwitch(coordinator, device),
-        SmartGridSwitch(coordinator, device),
         SolarSignalSwitch(coordinator, device),
         RemoterSwitch(coordinator, device),
         DebugStateSwitch(device),
@@ -363,101 +360,6 @@ class DisinfectSwitch(CoordinatorEntity, SwitchEntity):
             Icon name used by Home Assistant.
         """
         return "mdi:virus-outline"
-
-class SmartGridSwitch(CoordinatorEntity, SwitchEntity):
-    """Switch controlling the Smart Grid command bit."""
-    _attr_has_entity_name: bool = True
-    _attr_translation_key:str = "sg"
-    _attr_device_class: SwitchDeviceClass = SwitchDeviceClass.SWITCH
-    _attr_entity_category: EntityCategory = EntityCategory.CONFIG
-
-    def __init__(self,
-                    coordinator: WaterHeaterCoordinator, # pylint: disable=unused-argument
-                    device: WaterHeater, # pylint: disable=unused-argument
-                ) -> None:
-        """Initialize the Smart Grid switch.
-
-        Args:
-            coordinator: Shared coordinator that publishes Modbus state updates.
-            device: Clivet water heater client used for commands and metadata.
-        """
-        super().__init__(coordinator)
-        self._device = device
-        #self._attr_name = f"Smart Grid"
-        self._attr_device_info = self._device.device_info
-        self._attr_unique_id = f"{DOMAIN}-{self._device.name}-smart-grid-switch"
-        self._attr_is_on = SG_TRANSLATION[int(self._device.smart_grid)]
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Return Home Assistant device registry information.
-
-        Returns:
-            Device registry metadata shared by all Clivet entities.
-        """
-        return self._attr_device_info
-
-    async def async_turn_on(self, **kwargs):
-        """Send the Modbus command that enables Smart Grid mode.
-
-        Args:
-            **kwargs: Home Assistant service data, currently unused.
-        """
-        _LOGGER.debug("turn on smart grid")
-        _ret:bool = False
-        _ret = await self._device.async_set_smart_grid(SGCmd.ON)
-        if not _ret:
-            _LOGGER.exception("Error turning on smart grid")
-        self._attr_is_on = True
-        self._attr_state = STATE_ON
-        await self.coordinator.async_request_refresh()
-
-    async def async_turn_off(self, **kwargs):
-        """Send the Modbus command that disables Smart Grid mode.
-
-        Args:
-            **kwargs: Home Assistant service data, currently unused.
-        """
-        _LOGGER.debug("turn off smart grid")
-        _ret:bool = False
-        _ret = await self._device.async_set_smart_grid(SGCmd.OFF)
-        if not _ret:
-            _LOGGER.exception("Error turning off smart grid")
-        self._attr_is_on = False
-        self._attr_state = STATE_OFF
-        await self.coordinator.async_request_refresh()
-
-    @callback
-    def _handle_coordinator_update(self) -> None:
-        """Apply coordinator Smart Grid data to the switch state."""
-        if 'sg' in self.coordinator.data.keys():
-            self._attr_is_on = SG_TRANSLATION[int(self.coordinator.data['sg'])]
-            _LOGGER.debug("[UPDATE] Smart Grid: {}".format(self.coordinator.data['sg']))
-            if SG_TRANSLATION[int(self.coordinator.data['sg'])]:
-                self._attr_state = STATE_ON
-            else:
-                self._attr_state = STATE_OFF
-        else:
-            _LOGGER.exception('[UPDATE] error updating smart grid function')
-        self.async_write_ha_state()
-
-    @property
-    def is_on(self) -> bool | None:
-        """Return whether Smart Grid mode is enabled.
-
-        Returns:
-            True when the cached device state reports Smart Grid on.
-        """
-        return SG_TRANSLATION[int(self._device.smart_grid)]
-
-    @property
-    def icon(self) -> str | None:
-        """Return the Material Design icon for the Smart Grid switch.
-
-        Returns:
-            Icon name used by Home Assistant.
-        """
-        return "mdi:transmission-tower-export"
 
 class SolarSignalSwitch(CoordinatorEntity, SwitchEntity):
     """Switch controlling the EVU solar signal command bit."""

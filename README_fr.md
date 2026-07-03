@@ -224,8 +224,7 @@ Les attributs suivants sont disponibles via les entités `sensor` de diagnostic 
 Les paramètres suivants peuvent être pilotés via les entités `switch` :
 - Mode désinfection
 - Mode télécommande
-- Smart Grid
-- Signal solaire EVU
+- Signal solaire EVU, utilisé pour déclarer la disponibilité d'un surplus photovoltaïque
 - Unité (°C ou °F)
 
 ### Gestion Smart Grid
@@ -234,6 +233,10 @@ L'unité est certifiée Smart Grid Ready et dispose d'une logique de connexion �
 La connexion est optionnelle. La fonction peut être activée depuis le clavier et est liée à l'entrée ON/OFF SG, qui reçoit un signal d'état du réseau électrique.
 La fonction est activée par défaut, ne nécessite pas de configuration clavier et est liée à l'entrée ON/OFF EVU, qui reçoit un signal du compteur d'énergie indiquant une surproduction d'énergie gratuite pour l'unité.
 L'unité est également configurée pour l'autoconsommation de l'énergie photovoltaïque surproduite, afin de stocker gratuitement de l'énergie thermique dans le ballon ECS.
+
+L'intégration expose EVU comme switch Home Assistant pour la gestion du surplus photovoltaïque. Lorsque EVU est modifié depuis Home Assistant, l'intégration garde SG forcé à OFF et positionne le bit technique `Solar signal` sur `PANEL_CAN_WORK`. Le comportement exposé reste donc centré sur les deux états utiles côté utilisateur :
+- EVU OFF : fonctionnement par défaut de l'unité.
+- EVU ON : surplus photovoltaïque disponible, activation du mode économique décrit ci-dessous.
 
 | Coût énergie    |  SG   | EVU      | Fonctionnement    |
 |---              |:-:    |:-:       |---      |
